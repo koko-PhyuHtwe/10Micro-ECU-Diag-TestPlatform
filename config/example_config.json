@@ -1,0 +1,63 @@
+{
+  "project": "TLE9954 BOOT 诊断测试",
+  "ecu": "TLE9954EQW40",
+  "baud": 19200,
+  "nad": "0x19",
+  "cases": [
+    {
+      "id": "TC-10-001",
+      "name": "诊断会话控制报文长度错误",
+      "req": "10",
+      "exp": "7F 10 13",
+      "ref": "SVW-NRC-001",
+      "pick": true
+    },
+    {
+      "id": "TC-10-002",
+      "name": "10 04 子功能不支持",
+      "req": "10 04",
+      "exp": "7F 10 12",
+      "ref": "SVW-NRC-002",
+      "pick": true
+    },
+    {
+      "id": "TC-11-001",
+      "name": "ECU 复位报文长度错误",
+      "req": "11",
+      "exp": "7F 11 13",
+      "ref": "SVW-NRC-010",
+      "pick": false
+    },
+    {
+      "id": "TC-31-001",
+      "name": "RoutineControl 未建会话",
+      "req": "31 01 FF 00",
+      "exp": "7F 31 22",
+      "ref": "SVW-NRC-020",
+      "pick": false
+    },
+    {
+      "id": "TC-36-001",
+      "name": "TransferData 未建下载",
+      "req": "36 01 00",
+      "exp": "7F 36 24",
+      "ref": "SVW-NRC-030",
+      "pick": false
+    }
+  ],
+  "stages": [
+    "进 BOOT",
+    "擦除",
+    "请求下载",
+    "传数据",
+    "退出传输",
+    "完整性检查",
+    "重启 APP"
+  ],
+  "faults": [
+    { "name": "电压扰动", "param": "volt" },
+    { "name": "中途掉电", "param": "power" },
+    { "name": "错帧注入", "param": "" },
+    { "name": "间隔压缩", "param": "gap" }
+  ]
+}

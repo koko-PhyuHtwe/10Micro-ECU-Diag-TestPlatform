@@ -1,0 +1,425 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TLE9954 BOOT 压力测试台 · 专业版原型</title>
+<style>
+  :root {
+    --bg: #eef1f6; --card: #ffffff; --line: #d6dde8;
+    --text: #1f2937; --muted: #6b7280; --faint: #9aa4b4;
+    --primary: #1e6fd9; --primary-soft: #e8f1fc;
+    --ok: #2e7d32; --ok-soft: #e8f5e9;
+    --bad: #c62828; --bad-soft: #fdecea;
+    --warn: #8a6d3b; --warn-soft: #fff8e1;
+    --panel: #f7f9fc;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif; font-size: 13px; }
+  .wrap { max-width: 1440px; margin: 0 auto; padding: 14px; }
+
+  .topbar {
+    background: #1f2937; color: #fff; border-radius: 10px 10px 0 0;
+    padding: 12px 18px; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  }
+  .topbar h1 { font-size: 16px; margin: 0; font-weight: 600; }
+  .topbar .env { font-size: 12px; opacity: .85; }
+  .led { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; }
+  .led i { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+  .led.off i { background: #9ca3af; }
+  .led.on i { background: #4ade80; }
+  .spacer { flex: 1; }
+
+  .banner { background: var(--warn-soft); color: var(--warn); border: 1px solid #f0d998;
+    padding: 8px 14px; font-size: 12px; line-height: 1.6; }
+  .banner b { font-weight: 600; }
+
+  .layout { display: grid; grid-template-columns: 210px 1fr 300px; gap: 12px; margin-top: 12px; }
+  .col { min-width: 0; }
+  .panel { background: var(--card); border: 1px solid var(--line); border-radius: 8px; margin-bottom: 12px; }
+  .panel > h2 { font-size: 13px; margin: 0; padding: 10px 12px; border-bottom: 1px solid var(--line);
+    font-weight: 600; display: flex; align-items: center; gap: 8px; }
+  .panel > h2 .badge { background: var(--primary-soft); color: var(--primary); font-size: 11px;
+    padding: 1px 7px; border-radius: 9px; font-weight: 400; }
+  .panel .body { padding: 12px; }
+
+  .tree-item { padding: 8px 10px; border: 1px solid transparent; border-radius: 6px; cursor: pointer;
+    display: flex; align-items: center; gap: 8px; margin-bottom: 3px; }
+  .tree-item:hover { background: var(--panel); }
+  .tree-item.active { background: var(--primary-soft); border-color: #bcd6f5; color: var(--primary); }
+  .tree-item .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--faint); }
+  .tree-group { font-size: 11px; color: var(--muted); padding: 10px 10px 4px; text-transform: uppercase; }
+
+  .stage { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 12px; }
+  .stage button { border: 1px solid var(--line); background: #fff; color: var(--text);
+    padding: 6px 11px; border-radius: 6px; cursor: pointer; font-size: 12px; }
+  .stage button.active { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .row label { min-width: 92px; color: var(--muted); }
+  .field { display: flex; align-items: center; gap: 6px; }
+  input[type=number], input[type=text], select {
+    border: 1px solid var(--line); border-radius: 5px; padding: 5px 7px;
+    font-size: 13px; font-family: Consolas, monospace; background: #fff; color: var(--text);
+  }
+  input[type=number] { width: 78px; }
+  input[type=text] { width: 130px; }
+  select { min-width: 130px; }
+  button.btn { border: 1px solid var(--primary); background: var(--primary); color: #fff;
+    padding: 6px 13px; border-radius: 5px; cursor: pointer; font-size: 13px; }
+  button.btn:hover { opacity: .9; }
+  button.btn.sec { background: #fff; color: var(--text); border-color: var(--line); }
+  button.btn.sec:hover { border-color: var(--primary); color: var(--primary); }
+  button.btn:disabled { opacity: .45; cursor: not-allowed; }
+
+  .checkline { display: flex; align-items: center; gap: 7px; font-size: 12px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px 16px; }
+
+  .seq { font-family: Consolas, monospace; font-size: 11px; color: var(--primary);
+    background: var(--primary-soft); padding: 8px 10px; border-radius: 6px; line-height: 1.6;
+    word-break: break-all; max-height: 72px; overflow-y: auto; }
+
+  .matrix { width: 100%; border-collapse: collapse; font-size: 12px; }
+  .matrix th, .matrix td { border: 1px solid var(--line); padding: 6px 8px; text-align: left; }
+  .matrix th { background: var(--panel); font-weight: 600; color: var(--muted); }
+  .matrix td input[type=checkbox] { margin: 0; }
+  .matrix tr:hover td { background: #fafcff; }
+  .mono { font-family: Consolas, monospace; }
+
+  .toolbar { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; flex-wrap: wrap; }
+  .toolbar .note { color: var(--muted); font-size: 11px; }
+
+  .stats { display: grid; grid-template-columns: repeat(4,1fr); gap: 8px; margin-bottom: 10px; }
+  .stat { background: var(--panel); border-radius: 6px; padding: 9px 10px; }
+  .stat .l { color: var(--muted); font-size: 11px; }
+  .stat .v { font-size: 20px; font-weight: 600; font-family: Consolas, monospace; margin-top: 2px; }
+  .stat.ok .v { color: var(--ok); } .stat.bad .v { color: var(--bad); }
+
+  .progress { height: 6px; background: #e6eaf0; border-radius: 4px; overflow: hidden; margin-bottom: 10px; }
+  .progress > div { height: 100%; width: 0; background: var(--primary); transition: width .07s; }
+
+  .result-tabs { display: flex; gap: 4px; margin-bottom: 8px; }
+  .result-tabs button { border: 1px solid var(--line); background: #fff; border-radius: 5px;
+    padding: 4px 10px; cursor: pointer; font-size: 12px; }
+  .result-tabs button.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+
+  .result-list { height: 260px; overflow-y: auto; border: 1px solid var(--line); border-radius: 6px; }
+  .res-row { display: grid; grid-template-columns: 82px 1fr 74px 62px; gap: 8px; align-items: center;
+    padding: 6px 10px; border-bottom: 1px solid #edf0f5; font-size: 12px; cursor: pointer; }
+  .res-row:hover { background: var(--panel); }
+  .res-row .v { font-family: Consolas, monospace; color: var(--primary); }
+  .res-row .tc { font-family: Consolas, monospace; color: var(--muted); }
+  .res-row .res { font-weight: 600; }
+  .res-row.PASS .res { color: var(--ok); } .res-row.FAIL .res { color: var(--bad); }
+
+  .log { background: #111827; color: #d1d5db; border-radius: 6px; padding: 10px;
+    height: 190px; overflow-y: auto; font-family: Consolas, monospace; font-size: 11px; line-height: 1.7; }
+  .log .p { color: #4ade80; } .log .f { color: #f87171; }
+  .log .i { color: #93c5fd; } .log .s { color: #fbbf24; }
+
+  .detail { font-size: 12px; line-height: 1.8; }
+  .detail .k { color: var(--muted); min-width: 66px; display: inline-block; }
+  .detail .val { font-family: Consolas, monospace; }
+  .detail select { width: 100%; }
+  .addbtn { width: 100%; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <h1>TLE9954 BOOT 压力测试台</h1>
+    <span class="env">LIN0 · 19200 bps · NAD 0x19</span>
+    <span class="led off" id="ledLin"><i></i>LIN 未连接</span>
+    <span class="led off" id="ledPsu"><i></i>电源未连接</span>
+    <span class="spacer"></span>
+    <span class="env">工程：NRC 一致性 + 鲁棒性</span>
+  </div>
+  <div class="banner">
+    <b>界面原型 · 模拟运行</b>　借鉴 Vector vTESTstudio（参数化用例列表）、CANoe LINstress（异常项可勾选）与测试报告查看器（按判定过滤）设计。<b>不接真实硬件，结果为演示数据。</b>
+  </div>
+
+  <div class="layout">
+    <div class="col">
+      <div class="panel">
+        <h2>测试项目 <span class="badge">3</span></h2>
+        <div class="body" style="padding:6px">
+          <div class="tree-group">鲁棒性</div>
+          <div class="tree-item active"><span class="dot"></span>NRC 一致性</div>
+          <div class="tree-item"><span class="dot"></span>电压拉偏扫描</div>
+          <div class="tree-item"><span class="dot"></span>中途掉电恢复</div>
+          <div class="tree-group">通信</div>
+          <div class="tree-item"><span class="dot"></span>错帧注入</div>
+          <div class="tree-item"><span class="dot"></span>间隔压缩</div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>当前测试项</h2>
+        <div class="body detail">
+          <div><span class="k">类型</span><span class="val" id="dType">参数化列表</span></div>
+          <div><span class="k">用例数</span><span class="val" id="dCases">8</span></div>
+          <div><span class="k">档位数</span><span class="val" id="dStages">15</span></div>
+          <div><span class="k">总帧数</span><span class="val" id="dTotal">360</span></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>报告</h2>
+        <div class="body detail">
+          <div><span class="k">导出</span>CSV / Markdown</div>
+          <div><span class="k">追溯</span>需求编号列</div>
+          <button class="btn sec addbtn" id="export">导出结果</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="panel">
+        <h2>① 测试流程 <span class="badge">选择施加压力的位置</span></h2>
+        <div class="body"><div class="stage" id="stage"></div></div>
+      </div>
+
+      <div class="panel">
+        <h2>② 异常项开关 <span class="badge">每次只开一个，定位更清楚</span></h2>
+        <div class="body">
+          <div class="grid2" id="faults"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>③ 参数化测试用例列表 <span class="badge">用例 × 参数值 自动展开</span></h2>
+        <div class="body">
+          <div class="row">
+            <label>扫描参数</label>
+            <select id="scanParam"></select>
+            <div class="field">
+              <span>起始</span><input type="number" id="sStart" step="0.5" value="9">
+              <span>结束</span><input type="number" id="sEnd" step="0.5" value="16">
+              <span>步进</span><input type="number" id="sStep" step="0.5" value="0.5">
+              <span id="sUnit">V</span>
+            </div>
+          </div>
+          <div class="seq" id="seqPreview"></div>
+          <table class="matrix" style="margin-top:10px">
+            <thead><tr><th style="width:40px">选</th><th>编号</th><th>用例</th><th>请求 PDU</th><th>预期响应</th><th style="width:110px">需求追溯</th></tr></thead>
+            <tbody id="caseBody"></tbody>
+          </table>
+          <div class="row" style="margin-top:10px">
+            <label>每格执行</label>
+            <input type="number" id="reps" min="1" max="1000" value="2">
+            <span class="note">轮 / 格</span>
+            <span class="spacer"></span>
+            <button class="btn" id="start">开始测试</button>
+            <button class="btn sec" id="stop" disabled>停止</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="col">
+      <div class="panel">
+        <h2>执行概览</h2>
+        <div class="body">
+          <div class="stats">
+            <div class="stat"><div class="l">已执行</div><div class="v" id="sTotal">0</div></div>
+            <div class="stat ok"><div class="l">通过</div><div class="v" id="sPass">0</div></div>
+            <div class="stat bad"><div class="l">失败</div><div class="v" id="sFail">0</div></div>
+            <div class="stat"><div class="l">通过率</div><div class="v" id="sRate">—</div></div>
+          </div>
+          <div class="progress"><div id="prog"></div></div>
+          <div class="detail" style="font-size:11px">
+            <div><span class="k">当前</span><span class="val" id="curInfo">就绪</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>结果列表 <span class="badge">点击行看详情</span></h2>
+        <div class="body" style="padding:8px">
+          <div class="result-tabs">
+            <button class="on" data-f="all">全部</button>
+            <button data-f="PASS">通过</button>
+            <button data-f="FAIL">失败</button>
+          </div>
+          <div class="result-list" id="resultList"></div>
+        </div>
+      </div>
+
+      <div class="panel">
+        <h2>运行日志</h2>
+        <div class="body" style="padding:6px"><div class="log" id="log"></div></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const STAGES = ["进 BOOT","擦除","请求下载","传数据","退出传输","完整性检查","重启 APP"];
+const FAULTS = [
+  { id:"volt",  name:"电压扰动",   desc:"自动逐档拉偏电压", group:"electrical" },
+  { id:"power", name:"中途掉电",   desc:"切断供电再恢复",   group:"electrical" },
+  { id:"frame", name:"错帧注入",   desc:"校验和/NAD/PCI 错", group:"protocol" },
+  { id:"gap",   name:"间隔压缩",   desc:"背靠背连续请求",   group:"protocol" }
+];
+const PARAMS = {
+  volt:  { label:"供电电压", unit:"V",  start:9,   end:16,  step:0.5, dec:1 },
+  gap:   { label:"帧间隔",   unit:"ms", start:100, end:0,   step:10,  dec:0 },
+  power: { label:"掉电时长", unit:"ms", start:10,  end:500, step:50,  dec:0 }
+};
+const CASES = [
+  ["TC-10-001","诊断会话控制报文长度错误","10","7F 10 13","SVW-NRC-001"],
+  ["TC-10-002","10 04 子功能不支持","10 04","7F 10 12","SVW-NRC-002"],
+  ["TC-10-003","10 05 子功能不支持","10 05","7F 10 12","SVW-NRC-002"],
+  ["TC-11-001","ECU 复位报文长度错误","11","7F 11 13","SVW-NRC-010"],
+  ["TC-11-002","ECU 复位子功能不支持","11 02","7F 11 12","SVW-NRC-010"],
+  ["TC-31-001","RoutineControl 未建会话","31 01 FF 00","7F 31 22","SVW-NRC-020"],
+  ["TC-36-001","TransferData 未建下载","36 01 00","7F 36 24","SVW-NRC-030"],
+  ["TC-37-001","RequestExit 未建会话","37","7F 37 24","SVW-NRC-040"]
+];
+
+let stageIdx = 0, faultId = "volt", timer = null;
+let total=0, pass=0, fail=0, results=[], filter="all";
+
+function el(id){ return document.getElementById(id); }
+function now(){ const d=new Date(); return d.toTimeString().slice(0,8)+"."+String(d.getMilliseconds()).padStart(3,"0"); }
+function log(t,c){ const d=document.createElement("div"); d.innerHTML="["+now()+"] "+t; if(c)d.className=c;
+  const b=el("log"); b.appendChild(d); b.scrollTop=b.scrollHeight; }
+
+function renderStage(){
+  el("stage").innerHTML = STAGES.map((s,i)=>
+    '<button class="'+(i===stageIdx?"active":"")+'" data-i="'+i+'">'+(i+1)+'. '+s+'</button>').join("");
+  el("stage").querySelectorAll("button").forEach(b=>b.onclick=()=>{stageIdx=+b.dataset.i; renderStage();});
+}
+function renderFaults(){
+  el("faults").innerHTML = FAULTS.map(f=>
+    '<div class="checkline '+'" data-f="'+f.id+'"><input type="checkbox" id="f_'+f.id+'"'+
+    (f.id===faultId?' checked':'')+'><label for="f_'+f.id+'">'+f.name+'　<span style="color:#9aa4b4">'+f.desc+'</span></label></div>').join("");
+  el("faults").querySelectorAll("input").forEach(cb=>{
+    cb.onchange=()=>{
+      if(cb.checked){ el("faults").querySelectorAll("input").forEach(x=>{ if(x!==cb) x.checked=false; });
+        faultId=cb.dataset.f; renderParams(); }
+    };
+  });
+  // 给 input 加 data-f
+  el("faults").querySelectorAll("input").forEach(cb=>cb.dataset.f=cb.id.slice(2));
+}
+function renderParams(){
+  const has = !!PARAMS[faultId];
+  el("scanParam").innerHTML = FAULTS.map(f=>
+    '<option value="'+f.id+'"'+(f.id===faultId?' selected':'')+'>'+f.name+(PARAMS[f.id]?'':'（无扫描量）')+'</option>').join("");
+  ["sStart","sEnd","sStep"].forEach(id=>el(id).disabled=!has);
+  if(has){
+    const p=PARAMS[faultId];
+    el("sStart").value=p.start; el("sEnd").value=p.end; el("sStep").value=p.step;
+    el("sUnit").textContent=p.unit;
+  } else { el("sUnit").textContent=""; }
+  el("scanParam").onchange=e=>{ faultId=e.target.value; renderParams(); };
+  ["sStart","sEnd","sStep"].forEach(id=>el(id).oninput=updatePreview);
+  updatePreview();
+}
+function seq(){
+  if(!PARAMS[faultId]) return [null];
+  const p=PARAMS[faultId];
+  const a=+el("sStart").value,b=+el("sEnd").value,s=+el("sStep").value;
+  if(!(s>0)) return [a];
+  const dir=b>=a?1:-1, out=[]; let v=a,g=0;
+  while(g<300 && dir*(v-b)<=0.00001){ out.push(+v.toFixed(p.dec)); v=a+dir*s*(g+1); g++; }
+  return out;
+}
+function updatePreview(){
+  const s=seq(), has=!!PARAMS[faultId], p=PARAMS[faultId];
+  el("seqPreview").textContent = has
+    ? "参数化展开：" + s.length + " 个值 → " + s.slice(0,18).map(x=>x.toFixed(p.dec)).join(" / ") + (s.length>18?" …":"") + " " + p.unit
+    : "此异常项无连续参数，按轮次轮换注入方式（校验和 / NAD / PCI）。";
+  const picks=selected().length, stages=s.length, reps=+el("reps").value||1;
+  el("dCases").textContent=picks;
+  el("dStages").textContent=has?stages:"—";
+  el("dTotal").textContent=picks*stages*reps;
+}
+function renderCases(){
+  el("caseBody").innerHTML = CASES.map((c,i)=>
+    '<tr><td><input type="checkbox" class="pick"'+(i<2?' checked':'')+'></td>'+
+    '<td class="mono">'+c[0]+'</td><td>'+c[1]+'</td><td class="mono">'+c[2]+'</td>'+
+    '<td class="mono">'+c[3]+'</td><td><select><option>'+c[4]+'</option><option>自定义…</option></select></td></tr>').join("");
+  el("caseBody").querySelectorAll(".pick").forEach(cb=>cb.oninput=updatePreview);
+}
+function selected(){ return Array.from(el("caseBody").querySelectorAll(".pick")).map((c,i)=>c.checked?i:-1).filter(i=>i>=0); }
+function fmt(v){ return v===null?"错帧轮换":v.toFixed(PARAMS[faultId].dec)+" "+PARAMS[faultId].unit; }
+function prob(v){
+  if(faultId==="volt") return Math.min(0.7, Math.abs(v-12)*0.1);
+  if(faultId==="gap") return Math.min(0.7, Math.max(0,(100-v)/100)*0.4);
+  if(faultId==="power") return Math.min(0.7, v/500*0.3);
+  return 0.03;
+}
+function updateStats(){
+  el("sTotal").textContent=total; el("sPass").textContent=pass; el("sFail").textContent=fail;
+  el("sRate").textContent=total?(pass/total*100).toFixed(1)+"%":"—";
+}
+function renderResults(){
+  const list=el("resultList");
+  const rows=results.filter(r=>filter==="all"||r.res===filter);
+  list.innerHTML = rows.length ? rows.map((r,i)=>
+    '<div class="res-row '+r.res+'" data-i="'+results.indexOf(r)+'">'+
+    '<span class="tc">'+r.tc+'</span><span>'+r.name+'</span>'+
+    '<span class="v">'+r.val+'</span><span class="res">'+r.res+'</span></div>').join("")
+    : '<div style="padding:20px;text-align:center;color:#9aa4b4">暂无记录</div>';
+  list.querySelectorAll(".res-row").forEach(row=>row.onclick=()=>{
+    const r=results[+row.dataset.i];
+    log("详情："+r.tc+" | "+r.name+" | 档位 "+r.val+" | 请求 "+r.req+" | 预期 "+r.exp+" | 实际 "+r.actual,"i");
+  });
+}
+function start(){
+  if(timer) return;
+  const picks=selected(); if(!picks.length){ log("请先勾选用例","f"); return; }
+  const s=seq(), R=+el("reps").value||1, frames=picks.length*s.length*R;
+  total=pass=fail=0; results=[]; el("log").innerHTML=""; renderResults(); updateStats();
+  log("测试开始："+STAGES[stageIdx]+" / "+faultId+" / "+s.length+" 档 × "+picks.length+" 用例 × "+R+" 轮 = "+frames+" 帧","i");
+  log("参数化用例列表已展开，开始逐格执行。","s");
+  el("start").disabled=true; el("stop").disabled=false;
+  let ci=0,si=0,ri=0,done=0;
+  function tick(){
+    if(ci>=picks.length){ finish(); return; }
+    const c=CASES[picks[ci]], v=s[si];
+    const ok=Math.random()>prob(v);
+    const actual=ok?c[3]:(Math.random()<0.5?"7F "+c[2].split(" ")[0]+" 13":"无响应");
+    total++;done++; ok?pass++:fail++;
+    const r={tc:c[0],name:c[1],val:fmt(v),res:ok?"PASS":"FAIL",req:c[2],exp:c[3],actual};
+    results.push(r);
+    el("curInfo").textContent=fmt(v)+" · 档 "+(si+1)+"/"+s.length+" · 轮 "+(ri+1)+"/"+R+" · "+c[0];
+    log("["+fmt(v)+"] "+c[0]+" 期望 "+c[3]+" 实际 "+actual+" "+
+      '<span class="'+(ok?"p":"f")+'">'+(ok?"PASS":"FAIL")+"</span>");
+    el("prog").style.width=(done/frames*100).toFixed(1)+"%";
+    updateStats();
+    if(filter==="all"||filter===r.res) renderResults();
+    ri++;
+    if(ri>=R){ ri=0; si++; if(si>=s.length){ si=0; ci++; } }
+  }
+  timer=setInterval(tick,80);
+}
+function finish(){ clearInterval(timer); timer=null; el("start").disabled=false; el("stop").disabled=true;
+  el("prog").style.width="100%"; el("curInfo").textContent="完成";
+  log("测试结束：共 "+total+" 帧，通过 "+pass+"，失败 "+fail+"。","i"); renderResults(); }
+function stop(){ if(!timer)return; clearInterval(timer); timer=null; el("start").disabled=false;
+  el("stop").disabled=true; log("已停止，共 "+total+" 帧。","i"); }
+function exportCsv(){
+  if(!results.length){ log("暂无结果可导出","f"); return; }
+  const head=["需求","用例编号","用例名称","档位值","请求","预期","实际","判定"];
+  const rows=[head,...results.map(r=>[r.tc.startsWith("SVW")?"":r.tc,r.tc,r.name,r.val,r.req,r.exp,r.actual,r.res])];
+  const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a"); a.href=URL.createObjectURL(blob);
+  a.download="stress_report_"+Date.now()+".csv"; a.click(); URL.revokeObjectURL(a.href);
+  log("已导出报告 CSV","i");
+}
+
+el("start").onclick=start;
+el("stop").onclick=stop;
+el("export").onclick=exportCsv;
+document.querySelectorAll(".result-tabs button").forEach(b=>b.onclick=()=>{
+  filter=b.dataset.f; document.querySelectorAll(".result-tabs button").forEach(x=>x.classList.toggle("on",x===b)); renderResults();
+});
+
+renderStage(); renderFaults(); renderParams(); renderCases(); updateStats(); renderResults();
+log("专业版原型就绪。界面参考 vTESTstudio 参数化用例列表与 CANoe 报告查看器。","i");
+</script>
+</body>
+</html>

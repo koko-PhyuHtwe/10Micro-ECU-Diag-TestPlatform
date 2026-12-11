@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECU 诊断压力测试平台 · 配置版原型</title>
+<style>
+  :root {
+    --bg:#eef1f6; --card:#fff; --line:#d6dde8; --text:#1f2937; --muted:#6b7280;
+    --primary:#1e6fd9; --primary-soft:#e8f1fc; --ok:#2e7d32; --ok-soft:#e8f5e9;
+    --bad:#c62828; --bad-soft:#fdecea; --warn:#8a6d3b; --warn-soft:#fff8e1;
+    --panel:#f7f9fc;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Microsoft YaHei","Segoe UI",sans-serif;font-size:13px;}
+  .wrap{max-width:1400px;margin:0 auto;padding:14px;}
+  .topbar{background:#1f2937;color:#fff;border-radius:10px 10px 0 0;padding:12px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+  .topbar h1{font-size:16px;margin:0;font-weight:600;}
+  .topbar .meta{font-size:12px;opacity:.85;}
+  .spacer{flex:1;}
+  .banner{background:var(--warn-soft);color:var(--warn);border:1px solid #f0d998;padding:8px 14px;font-size:12px;line-height:1.6;}
+  .banner b{font-weight:600;}
+
+  .tabs{display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-top:none;padding:6px 10px 0;}
+  .tabs button{border:1px solid var(--line);border-bottom:none;background:var(--panel);border-radius:6px 6px 0 0;
+    padding:8px 18px;cursor:pointer;font-size:13px;color:var(--muted);}
+  .tabs button.on{background:var(--primary);color:#fff;border-color:var(--primary);}
+  .view{display:none;background:#fff;border:1px solid var(--line);padding:14px;}
+  .view.on{display:block;}
+
+  .panel{border:1px solid var(--line);border-radius:8px;margin-bottom:14px;}
+  .panel h2{font-size:13px;margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;display:flex;align-items:center;gap:8px;}
+  .panel h2 .badge{background:var(--primary-soft);color:var(--primary);font-size:11px;padding:1px 7px;border-radius:9px;font-weight:400;}
+  .panel .body{padding:12px;}
+
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+  label.lb{min-width:88px;color:var(--muted);}
+  input[type=text],input[type=number],select{border:1px solid var(--line);border-radius:5px;padding:5px 7px;font-size:13px;background:#fff;color:var(--text);}
+  input[type=text]{width:150px;} input[type=number]{width:80px;} select{min-width:110px;}
+  .btn{border:1px solid var(--primary);background:var(--primary);color:#fff;padding:6px 13px;border-radius:5px;cursor:pointer;font-size:13px;}
+  .btn:hover{opacity:.9;} .btn.sec{background:#fff;color:var(--text);border-color:var(--line);}
+  .btn.sec:hover{border-color:var(--primary);color:var(--primary);}
+  .btn.sm{padding:3px 9px;font-size:12px;} .btn.danger{color:var(--bad);border-color:#e6b4b4;}
+  .btn:disabled{opacity:.45;cursor:not-allowed;}
+
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  th,td{border:1px solid var(--line);padding:6px 7px;text-align:left;}
+  th{background:var(--panel);font-weight:600;color:var(--muted);}
+  td input,td select{width:100%;border:1px solid transparent;background:transparent;font-size:12px;}
+  td input:focus,td select:focus{border-color:var(--primary);background:#fff;outline:none;}
+  .mono{font-family:Consolas,monospace;}
+  .note{color:var(--muted);font-size:12px;line-height:1.6;}
+
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+  @media(max-width:1000px){.grid2,.grid3{grid-template-columns:1fr;}}
+
+  .stat{background:var(--panel);border-radius:6px;padding:9px 10px;}
+  .stat .l{color:var(--muted);font-size:11px;} .stat .v{font-size:20px;font-weight:600;font-family:Consolas,monospace;margin-top:2px;}
+  .stat.ok .v{color:var(--ok);} .stat.bad .v{color:var(--bad);}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;}
+  .progress{height:6px;background:#e6eaf0;border-radius:4px;overflow:hidden;margin-bottom:10px;}
+  .progress>div{height:100%;width:0;background:var(--primary);transition:width .07s;}
+  .log{background:#111827;color:#d1d5db;border-radius:6px;padding:10px;height:180px;overflow-y:auto;font-family:Consolas,monospace;font-size:11px;line-height:1.7;}
+  .log .p{color:#4ade80;} .log .f{color:#f87171;} .log .i{color:#93c5fd;} .log .s{color:#fbbf24;}
+  .chip{display:inline-block;background:var(--primary-soft);color:var(--primary);border-radius:9px;padding:2px 8px;font-size:11px;margin:2px;}
+  .stagebtn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:12px;}
+  .stagebtn.on{background:var(--primary);color:#fff;border-color:var(--primary);}
+  .res-list{height:300px;overflow-y:auto;border:1px solid var(--line);border-radius:6px;}
+  .res-row{display:grid;grid-template-columns:90px 1fr 80px 60px;gap:8px;padding:6px 10px;border-bottom:1px solid #edf0f5;font-size:12px;}
+  .res-row .v{font-family:Consolas,monospace;color:var(--primary);} .res-row .res{font-weight:600;}
+  .res-row.PASS .res{color:var(--ok);} .res-row.FAIL .res{color:var(--bad);}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <h1>ECU 诊断压力测试平台</h1>
+    <span class="meta" id="metaLine">项目：未命名 · LIN0 · 19200 bps · NAD 0x19</span>
+    <span class="spacer"></span>
+    <span class="meta">配置驱动 · 数据可导出 JSON</span>
+  </div>
+  <div class="banner">
+    <b>界面原型 · 模拟运行</b>　所有用例、流程节点、注入方向都由「配置中心」管理，加 SID / NRC 只填表不改代码，配置可导出为 JSON 供脚本共用。<b>不接真实硬件。</b>
+  </div>
+
+  <div class="tabs">
+    <button class="on" data-v="cfg">配置中心</button>
+    <button data-v="run">测试执行</button>
+  </div>
+
+  <!-- ============ 配置中心 ============ -->
+  <div class="view on" id="v-cfg">
+    <div class="panel">
+      <h2>项目信息 <span class="badge">通用化：不写死具体芯片</span></h2>
+      <div class="body">
+        <div class="row">
+          <label class="lb">项目名称</label><input type="text" id="cfgProject" value="ECU BOOT 诊断测试">
+          <label class="lb">ECU 名称</label><input type="text" id="cfgEcu" value="TLE9954EQW40">
+          <label class="lb">波特率</label><input type="number" id="cfgBaud" value="19200">
+          <label class="lb">NAD</label><input type="text" id="cfgNad" value="0x19">
+        </div>
+      </div>
+    </div>
+
+    <div class="panel">
+      <h2>用例库 <span class="badge" id="caseCount">0 条</span></h2>
+      <div class="body">
+        <p class="note">加一条 SID / NRC：点「新增用例」→ 填请求 PDU 和预期响应 → 立即生效。字段可任意扩展到契约要求。</p>
+        <table id="cfgCases">
+          <thead><tr>
+            <th style="width:34px">删</th><th style="width:130px">用例编号</th><th>用例名称</th>
+            <th style="width:130px">请求 PDU</th><th style="width:120px">预期响应</th><th style="width:130px">需求追溯</th>
+          </tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="row" style="margin-top:10px">
+          <button class="btn sec" id="addCase">+ 新增用例</button>
+          <span class="spacer"></span>
+          <button class="btn sec" id="exportCfg">导出配置 JSON</button>
+          <button class="btn sec" id="importBtn">导入配置 JSON</button>
+          <input type="file" id="importFile" accept=".json" style="display:none">
+          <button class="btn sec" id="resetCfg">恢复默认</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="grid2">
+      <div class="panel">
+        <h2>流程节点 <span class="badge">压力施加位置</span></h2>
+        <div class="body"><div id="cfgStages" style="margin-bottom:8px"></div>
+          <div class="row"><input type="text" id="newStage" placeholder="新节点名称"><button class="btn sec sm" id="addStage">+ 添加</button></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>注入方向 <span class="badge">异常项定义</span></h2>
+        <div class="body"><div id="cfgFaults" style="margin-bottom:8px"></div>
+          <div class="row">
+            <input type="text" id="newFault" placeholder="方向名称">
+            <select id="newFaultParam"><option value="">无扫描量</option><option value="volt">电压 V</option><option value="gap">间隔 ms</option><option value="power">掉电 ms</option></select>
+            <button class="btn sec sm" id="addFault">+ 添加</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ============ 测试执行 ============ -->
+  <div class="view" id="v-run">
+    <div class="panel">
+      <h2>① 测试流程 <span class="badge">选择施加压力的位置</span></h2>
+      <div class="body"><div class="row" id="runStages"></div></div>
+    </div>
+    <div class="panel">
+      <h2>② 异常项 + 参数化扫描 <span class="badge">用例 × 参数值 自动展开</span></h2>
+      <div class="body">
+        <div class="row"><label class="lb">异常项</label><select id="runFault"></select>
+          <label class="lb">扫描范围</label>
+          <input type="number" id="sStart" step="0.5" value="9"><span>→</span>
+          <input type="number" id="sEnd" step="0.5" value="16"><span>步进</span>
+          <input type="number" id="sStep" step="0.5" value="0.5"><span id="sUnit">V</span>
+        </div>
+        <div class="note" id="seqPreview" style="background:var(--primary-soft);color:var(--primary);padding:8px 10px;border-radius:6px;font-family:Consolas,monospace;"></div>
+        <div class="row" style="margin-top:10px">
+          <label class="lb">每格执行</label><input type="number" id="reps" value="2" min="1"><span class="note">轮 / 格</span>
+          <span class="spacer"></span>
+          <button class="btn" id="start">开始测试</button>
+          <button class="btn sec" id="stop" disabled>停止</button>
+        </div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <h2>执行概览</h2>
+        <div class="body">
+          <div class="stats">
+            <div class="stat"><div class="l">已执行</div><div class="v" id="sTotal">0</div></div>
+            <div class="stat ok"><div class="l">通过</div><div class="v" id="sPass">0</div></div>
+            <div class="stat bad"><div class="l">失败</div><div class="v" id="sFail">0</div></div>
+            <div class="stat"><div class="l">通过率</div><div class="v" id="sRate">—</div></div>
+          </div>
+          <div class="progress"><div id="prog"></div></div>
+          <div class="note">当前：<span id="curInfo" class="mono">就绪</span></div>
+          <div class="log" id="log" style="margin-top:10px"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>结果列表 <span class="badge" id="runCaseCount">0 条用例参测</span></h2>
+        <div class="body">
+          <div class="row"><label class="lb">勾选用例</label><span class="note" id="pickHint">在配置中心勾选参测用例</span></div>
+          <div class="res-list" id="resList"></div>
+          <button class="btn sec" id="exportRes" style="margin-top:10px">导出结果 CSV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const DEFAULT = {
+  project:"ECU BOOT 诊断测试", ecu:"TLE9954EQW40", baud:19200, nad:"0x19",
+  cases:[
+    {id:"TC-10-001",name:"诊断会话控制报文长度错误",req:"10",exp:"7F 10 13",ref:"SVW-NRC-001",pick:true},
+    {id:"TC-10-002",name:"10 04 子功能不支持",req:"10 04",exp:"7F 10 12",ref:"SVW-NRC-002",pick:true},
+    {id:"TC-11-001",name:"ECU 复位报文长度错误",req:"11",exp:"7F 11 13",ref:"SVW-NRC-010",pick:false},
+    {id:"TC-31-001",name:"RoutineControl 未建会话",req:"31 01 FF 00",exp:"7F 31 22",ref:"SVW-NRC-020",pick:false},
+    {id:"TC-36-001",name:"TransferData 未建下载",req:"36 01 00",exp:"7F 36 24",ref:"SVW-NRC-030",pick:false}
+  ],
+  stages:["进 BOOT","擦除","请求下载","传数据","退出传输","完整性检查","重启 APP"],
+  faults:[
+    {name:"电压扰动",param:"volt"},
+    {name:"中途掉电",param:"power"},
+    {name:"错帧注入",param:""},
+    {name:"间隔压缩",param:"gap"}
+  ]
+};
+const PARAM_DEF = {
+  volt:{unit:"V",start:9,end:16,step:0.5,dec:1},
+  gap:{unit:"ms",start:100,end:0,step:10,dec:0},
+  power:{unit:"ms",start:10,end:500,step:50,dec:0}
+};
+let CFG, stageIdx=0, faultIdx=0, timer=null;
+let total=0,pass=0,fail=0,results=[];
+function el(id){return document.getElementById(id);}
+function now(){const d=new Date();return d.toTimeString().slice(0,8)+"."+String(d.getMilliseconds()).padStart(3,"0");}
+function log(t,c){const d=document.createElement("div");d.innerHTML="["+now()+"] "+t;if(c)d.className=c;const b=el("log");b.appendChild(d);b.scrollTop=b.scrollHeight;}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+function load(){
+  try{const s=localStorage.getItem("ecu_test_cfg");CFG=s?JSON.parse(s):clone(DEFAULT);}catch(e){CFG=clone(DEFAULT);}
+}
+function save(){localStorage.setItem("ecu_test_cfg",JSON.stringify(CFG));}
+
+function renderMeta(){
+  el("metaLine").textContent="项目："+CFG.project+" · "+CFG.ecu+" · LIN0 · "+CFG.baud+" bps · NAD "+CFG.nad;
+}
+function renderCfgCases(){
+  const tb=el("cfgCases").querySelector("tbody");
+  tb.innerHTML=CFG.cases.map((c,i)=>
+    '<tr><td><button class="btn sec sm danger" data-del="'+i+'">删</button></td>'+
+    '<td><input type="checkbox" data-pick="'+i+'"'+(c.pick?' checked':'')+' style="width:auto"> <input type="text" data-f="id" data-i="'+i+'" value="'+esc(c.id)+'"></td>'+
+    '<td><input type="text" data-f="name" data-i="'+i+'" value="'+esc(c.name)+'"></td>'+
+    '<td><input type="text" data-f="req" data-i="'+i+'" value="'+esc(c.req)+'"></td>'+
+    '<td><input type="text" data-f="exp" data-i="'+i+'" value="'+esc(c.exp)+'"></td>'+
+    '<td><input type="text" data-f="ref" data-i="'+i+'" value="'+esc(c.ref)+'"></td></tr>').join("");
+  el("caseCount").textContent=CFG.cases.length+" 条";
+  tb.querySelectorAll("[data-f]").forEach(inp=>inp.onchange=e=>{
+    CFG.cases[+e.target.dataset.i][e.target.dataset.f]=e.target.value; save(); renderMeta();
+  });
+  tb.querySelectorAll("[data-pick]").forEach(cb=>cb.onchange=e=>{
+    CFG.cases[+e.target.dataset.pick].pick=e.target.checked; save(); refreshRunCaseCount();
+  });
+  tb.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{
+    CFG.cases.splice(+e.target.dataset.del,1); save(); renderCfgCases(); refreshRunCaseCount();
+  });
+}
+function esc(s){return String(s).replace(/"/g,"&quot;").replace(/</g,"&lt;");}
+function renderCfgStages(){
+  el("cfgStages").innerHTML=CFG.stages.map((s,i)=>
+    '<span class="chip">'+esc(s)+' <button class="btn sec sm" data-ds="'+i+'" style="padding:0 4px">×</button></span>').join("");
+  el("cfgStages").querySelectorAll("[data-ds]").forEach(b=>b.onclick=e=>{
+    CFG.stages.splice(+e.target.dataset.ds,1); save(); renderCfgStages(); renderRunStages();
+  });
+}
+function renderCfgFaults(){
+  el("cfgFaults").innerHTML=CFG.faults.map((f,i)=>
+    '<span class="chip">'+esc(f.name)+(f.param?' ['+f.param+']':'')+' <button class="btn sec sm" data-df="'+i+'" style="padding:0 4px">×</button></span>').join("");
+  el("cfgFaults").querySelectorAll("[data-df]").forEach(b=>b.onclick=e=>{
+    CFG.faults.splice(+e.target.dataset.df,1); save(); renderCfgFaults(); renderRunFault();
+  });
+}
+function renderRunStages(){
+  el("runStages").innerHTML=CFG.stages.map((s,i)=>
+    '<button class="stagebtn'+(i===stageIdx?' on':'')+'" data-i="'+i+'">'+(i+1)+'. '+esc(s)+'</button>').join("");
+  el("runStages").querySelectorAll("button").forEach(b=>b.onclick=e=>{stageIdx=+e.target.dataset.i;renderRunStages();});
+}
+function renderRunFault(){
+  el("runFault").innerHTML=CFG.faults.map((f,i)=>
+    '<option value="'+i+'"'+(i===faultIdx?' selected':'')+'>'+esc(f.name)+'</option>').join("");
+  el("runFault").onchange=e=>{faultIdx=+e.target.value;renderScan();};
+  renderScan();
+}
+function curParam(){return CFG.faults[faultIdx]?CFG.faults[faultIdx].param:"";}
+function renderScan(){
+  const pname=curParam(), p=PARAM_DEF[pname];
+  ["sStart","sEnd","sStep"].forEach(id=>el(id).disabled=!p);
+  if(p){el("sStart").value=p.start;el("sEnd").value=p.end;el("sStep").value=p.step;el("sUnit").textContent=p.unit;}
+  else{el("sUnit").textContent="";}
+  ["sStart","sEnd","sStep"].forEach(id=>el(id).oninput=updatePreview);
+  updatePreview();
+}
+function seq(){
+  const pname=curParam(); if(!pname) return [null];
+  const p=PARAM_DEF[pname];
+  const a=+el("sStart").value,b=+el("sEnd").value,s=+el("sStep").value;
+  if(!(s>0))return[a];
+  const dir=b>=a?1:-1,out=[];let v=a,g=0;
+  while(g<300&&dir*(v-b)<=0.00001){out.push(+v.toFixed(p.dec));v=a+dir*s*(g+1);g++;}
+  return out;
+}
+function fmt(v){const p=PARAM_DEF[curParam()];return v===null?"错帧轮换":v.toFixed(p.dec)+" "+p.unit;}
+function updatePreview(){
+  const s=seq(),pname=curParam(),p=PARAM_DEF[pname];
+  const picked=CFG.cases.filter(c=>c.pick).length, R=+el("reps").value||1;
+  el("seqPreview").textContent = p
+    ? "展开："+s.length+" 值 × "+picked+" 用例 × "+R+" 轮 = "+s.length*picked*R+" 帧　["+s.slice(0,12).map(x=>x.toFixed(p.dec)).join(" / ")+(s.length>12?" …":"")+"]"
+    : "无连续参数，按轮次轮换注入方式（校验和 / NAD / PCI）。共 "+picked*R+" 帧。";
+  refreshRunCaseCount();
+}
+function refreshRunCaseCount(){el("runCaseCount").textContent=CFG.cases.filter(c=>c.pick).length+" 条用例参测";}
+function prob(v){
+  const p=curParam();
+  if(p==="volt")return Math.min(0.7,Math.abs(v-12)*0.1);
+  if(p==="gap")return Math.min(0.7,Math.max(0,(100-v)/100)*0.4);
+  if(p==="power")return Math.min(0.7,v/500*0.3);
+  return 0.03;
+}
+function updateStats(){
+  el("sTotal").textContent=total;el("sPass").textContent=pass;el("sFail").textContent=fail;
+  el("sRate").textContent=total?(pass/total*100).toFixed(1)+"%":"—";
+}
+function renderResults(){
+  el("resList").innerHTML=results.length
+    ? results.map(r=>'<div class="res-row '+r.res+'"><span class="mono">'+r.id+'</span><span>'+r.name+'</span><span class="v">'+r.val+'</span><span class="res">'+r.res+'</span></div>').join("")
+    :'<div style="padding:18px;text-align:center;color:#9aa4b4">暂无结果</div>';
+}
+function start(){
+  if(timer)return;
+  const picks=CFG.cases.filter(c=>c.pick); if(!picks.length){log("请在配置中心至少勾选一条用例","f");return;}
+  const s=seq(),R=+el("reps").value||1,frames=picks.length*s.length*R;
+  total=pass=fail=0;results=[];el("log").innerHTML="";renderResults();updateStats();
+  log("开始："+CFG.stages[stageIdx]+" / "+CFG.faults[faultIdx].name+" / "+s.length+" 档 × "+picks.length+" 用例 × "+R+" 轮 = "+frames+" 帧","i");
+  el("start").disabled=true;el("stop").disabled=false;
+  let ci=0,si=0,ri=0,done=0;
+  function tick(){
+    if(ci>=picks.length){finish();return;}
+    const c=picks[ci],v=s[si];
+    const ok=Math.random()>prob(v);
+    const actual=ok?c.exp:(Math.random()<0.5?"7F "+c.req.split(" ")[0]+" 13":"无响应");
+    total++;done++;ok?pass++:fail++;
+    results.push({id:c.id,name:c.name,val:fmt(v),res:ok?"PASS":"FAIL"});
+    el("curInfo").textContent=fmt(v)+" · 档"+(si+1)+"/"+s.length+" · 轮"+(ri+1)+"/"+R+" · "+c.id;
+    log("["+fmt(v)+"] "+c.id+" 期望 "+c.exp+" 实际 "+actual+" "+'<span class="'+(ok?"p":"f")+'">'+(ok?"PASS":"FAIL")+"</span>");
+    el("prog").style.width=(done/frames*100).toFixed(1)+"%";updateStats();
+    ri++;if(ri>=R){ri=0;si++;if(si>=s.length){si=0;ci++;}}
+  }
+  timer=setInterval(tick,80);
+}
+function finish(){clearInterval(timer);timer=null;el("start").disabled=false;el("stop").disabled=true;
+  el("prog").style.width="100%";log("结束：共 "+total+" 帧，通过 "+pass+"，失败 "+fail+"。","i");renderResults();}
+function stop(){if(!timer)return;clearInterval(timer);timer=null;el("start").disabled=false;el("stop").disabled=true;log("已停止。","i");}
+function exportCfg(){
+  const blob=new Blob([JSON.stringify(CFG,null,2)],{type:"application/json;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="ecu_test_config.json";a.click();URL.revokeObjectURL(a.href);
+  log("配置已导出 JSON","i");
+}
+function exportRes(){
+  if(!results.length){log("暂无结果","f");return;}
+  const rows=[["用例编号","用例名称","档位值","判定"],...results.map(r=>[r.id,r.name,r.val,r.res])];
+  const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const blob=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});
+  const a=document.createElement("a");a.href=URL.createObjectURL(blob);a.download="test_result_"+Date.now()+".csv";a.click();URL.revokeObjectURL(a.href);
+}
+
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));
+});
+["cfgProject","cfgEcu","cfgBaud","cfgNad"].forEach(id=>el(id).onchange=e=>{
+  const key={cfgProject:"project",cfgEcu:"ecu",cfgBaud:"baud",cfgNad:"nad"}[id];
+  CFG[key]=e.target.value;save();renderMeta();
+});
+el("addCase").onclick=()=>{
+  CFG.cases.push({id:"NEW-"+String(CFG.cases.length+1).padStart(3,"0"),name:"新用例",req:"",exp:"",ref:"",pick:false});
+  save();renderCfgCases();refreshRunCaseCount();
+};
+el("resetCfg").onclick=()=>{if(confirm("恢复默认配置？当前修改会丢失。")){CFG=clone(DEFAULT);save();location.reload();}};
+el("exportCfg").onclick=exportCfg;
+el("importBtn").onclick=()=>el("importFile").click();
+el("importFile").onchange=e=>{
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();r.onload=()=>{try{CFG=JSON.parse(r.result);save();location.reload();}catch(x){alert("JSON 格式错误");}};r.readAsText(f);
+};
+el("addStage").onclick=()=>{const v=el("newStage").value.trim();if(v){CFG.stages.push(v);save();el("newStage").value="";renderCfgStages();renderRunStages();}};
+el("addFault").onclick=()=>{const v=el("newFault").value.trim();if(v){CFG.faults.push({name:v,param:el("newFaultParam").value});save();el("newFault").value="";renderCfgFaults();renderRunFault();}};
+el("start").onclick=start;el("stop").onclick=stop;el("exportRes").onclick=exportRes;
+el("reps").oninput=updatePreview;
+
+load();
+el("cfgProject").value=CFG.project;el("cfgEcu").value=CFG.ecu;el("cfgBaud").value=CFG.baud;el("cfgNad").value=CFG.nad;
+renderMeta();renderCfgCases();renderCfgStages();renderCfgFaults();renderRunStages();renderRunFault();refreshRunCaseCount();
+log("配置版就绪。所有测试数据来自「配置中心」，可导出 JSON 供脚本共用。","i");
+</script>
+</body>
+</html>

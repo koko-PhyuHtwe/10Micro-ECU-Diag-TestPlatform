@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TLE9954 BOOT 压力测试上位机 · 界面原型</title>
+<style>
+  :root {
+    --bg: #f4f6fa;
+    --card: #ffffff;
+    --line: #d8dee9;
+    --text: #1f2937;
+    --muted: #6b7280;
+    --primary: #1e6fd9;
+    --primary-soft: #e8f1fc;
+    --ok: #2e7d32;
+    --ok-soft: #e8f5e9;
+    --bad: #c62828;
+    --bad-soft: #fdecea;
+    --warn: #8a6d3b;
+    --warn-soft: #fff8e1;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Microsoft YaHei", "Segoe UI", sans-serif;
+    font-size: 14px;
+  }
+  .wrap { max-width: 1280px; margin: 0 auto; padding: 18px; }
+  .banner {
+    background: var(--warn-soft);
+    color: var(--warn);
+    border: 1px solid #f0d998;
+    border-radius: 8px;
+    padding: 10px 14px;
+    margin-bottom: 16px;
+    line-height: 1.6;
+  }
+  .banner b { font-weight: 600; }
+  h1 { font-size: 20px; margin: 0 0 4px; font-weight: 600; }
+  h2 { font-size: 15px; margin: 0 0 12px; font-weight: 600; }
+  .sub { color: var(--muted); font-size: 13px; margin: 0 0 18px; }
+  .card {
+    background: var(--card);
+    border: 1px solid var(--line);
+    border-radius: 10px;
+    padding: 16px;
+    margin-bottom: 16px;
+  }
+  .grid g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+  .card { min-width: 0; }
+  @media (max-width: 900px) { .grid.g2, .grid2 { grid-template-columns: 1fr; } }
+
+  .steps { display: grid; grid-template-columns: repeat(7, 1fr); gap: 6px; }
+  .step {
+    background: #f8fafc; border: 1px solid var(--line); border-radius: 8px;
+    padding: 10px 4px; text-align: center; cursor: pointer; user-select: none;
+  }
+  .step:hover { border-color: var(--primary); }
+  .step.on { background: var(--primary-soft); border-color: var(--primary); }
+  .step .n { color: var(--muted); font-size: 11px; }
+  .step .t { font-weight: 600; margin-top: 3px; }
+  .step.on .t { color: var(--primary); }
+  .step .c { color: var(--muted); font-size: 12px; font-family: Consolas, monospace; margin-top: 2px; }
+
+  .dirs { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; }
+  .dir {
+    border: 1px solid var(--line); border-radius: 8px; padding: 10px 12px; cursor: pointer;
+    background: #fff;
+  }
+  .dir.on { border-color: var(--primary); background: var(--primary-soft); }
+  .dir.off { opacity: .42; cursor: not-allowed; }
+  .dir .dt { font-weight: 600; }
+  .dir .dd { color: var(--muted); font-size: 12px; margin-top: 2px; }
+
+  .scanbox { background: #f8fafc; border: 1px solid var(--line); border-radius: 8px; padding: 12px; }
+  .scanrow { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; margin-bottom: 10px; }
+  .scanrow label { color: var(--muted); min-width: 42px; }
+  input[type=number] {
+    width: 84px; padding: 6px 8px; border: 1px solid var(--line);
+    border-radius: 6px; font-size: 14px; font-family: Consolas, monospace;
+  }
+  .seq {
+    font-family: Consolas, monospace; font-size: 12px; color: var(--primary);
+    background: var(--primary-soft); border-radius: 6px; padding: 8px 10px;
+    line-height: 1.6; word-break: break-all;
+  }
+  .curstage {
+    display: flex; align-items: baseline; gap: 14px; flex-wrap: wrap;
+    background: #eef4fd; border: 1px solid #cfe0f7; border-radius: 8px;
+    padding: 10px 14px; margin: 12px 0;
+  }
+  .curstage .big { font-size: 26px; font-weight: 600; color: var(--primary); font-family: Consolas, monospace; }
+  .curstage .meta { color: var(--muted); font-size: 13px; }
+
+  table { width: 100%; border-collapse: collapse; font-size: 13px; }
+  th, td { border-bottom: 1px solid var(--line); padding: 8px 10px; text-align: left; }
+  th { background: #f8fafc; color: var(--muted); font-weight: 600; }
+  td.mono { font-family: Consolas, monospace; }
+  .st { font-size: 12px; padding: 2px 8px; border-radius: 10px; }
+  .st.wait { background: #eef1f5; color: var(--muted); }
+  .st.run { background: var(--primary-soft); color: var(--primary); }
+  .st.pass { background: var(--ok-soft); color: var(--ok); }
+  .st.fail { background: var(--bad-soft); color: var(--bad); }
+
+  .bar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; margin-bottom: 12px; }
+  button {
+    padding: 8px 16px; border: 1px solid var(--primary); background: var(--primary);
+    color: #fff; border-radius: 6px; cursor: pointer; font-size: 14px;
+  }
+  button:hover:not(:disabled) { opacity: .88; }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button.sec { background: #fff; color: var(--text); border-color: var(--line); }
+  button.sec:hover:not(:disabled) { border-color: var(--primary); }
+
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 12px; }
+  .stat { background: #f8fafc; border-radius: 8px; padding: 12px; }
+  .stat .l { color: var(--muted); font-size: 12px; }
+  .stat .v { font-size: 24px; font-weight: 600; margin-top: 4px; font-family: Consolas, monospace; }
+  .stat.ok .v { color: var(--ok); }
+  .stat.bad .v { color: var(--bad); }
+
+  .log {
+    background: #111827; color: #d1d5db; border-radius: 8px; padding: 12px;
+    height: 230px; overflow-y: auto; font-family: Consolas, monospace; font-size: 12px;
+    line-height: 1.7;
+  }
+  .log .p { color: #4ade80; }
+  .log .f { color: #f87171; }
+  .log .i { color: #93c5fd; }
+  .log .s { color: #fbbf24; }
+  .progress { height: 6px; background: #eef1f5; border-radius: 4px; overflow: hidden; margin-bottom: 12px; }
+  .progress > div { height: 100%; background: var(--primary); width: 0; transition: width .08s; }
+  .note { color: var(--muted); font-size: 12px; margin-top: 10px; line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="banner">
+    <b>界面原型 · 模拟运行</b>　本页演示自动扫描交互：<b>不加载驱动、不扫描 LIN 卡、不发送真实报文</b>。真机版的每一档由程序经电源程控接口自动设定，<b>无需人工调节电源</b>——这正是压力测试能自动跑起来的前提。
+  </div>
+
+  <h1>TLE9954 BOOT 压力测试上位机</h1>
+  <p class="sub">选流程位置 → 选注入方向 → 设扫描范围 → 一键自动逐档测试 → 看实时结果</p>
+
+  <div class="card">
+    <h2>① 流程位置</h2>
+    <div class="steps" id="steps"></div>
+  </div>
+
+  <div class="grid g2">
+    <div class="card">
+      <h2>② 注入方向</h2>
+      <div class="dirs" id="dirs"></div>
+      <p class="note" id="dirNote"></p>
+    </div>
+    <div class="card">
+      <h2>③ 自动扫描配置</h2>
+      <div class="scanbox" id="scanbox"></div>
+      <p class="note">设置起始、结束和步进后，程序会自动生成整条扫描序列并逐档执行。全程无需手动调节任何硬件。</p>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="curstage">
+      <span class="meta">当前档位</span>
+      <span class="big" id="curVal">—</span>
+      <span class="meta" id="curMeta">尚未开始</span>
+    </div>
+    <h2>④ 用例集（可多选批量执行）</h2>
+    <table>
+      <thead>
+        <tr><th style="width:40px">选</th><th style="width:110px">编号</th><th>用例</th><th>前置条件</th><th style="width:110px">请求 PDU</th><th style="width:110px">预期响应</th><th style="width:130px">状态</th></tr>
+      </thead>
+      <tbody id="caseBody"></tbody>
+    </table>
+  </div>
+
+  <div class="card">
+    <h2>⑤ 运行控制与结果</h2>
+    <div class="bar">
+      <button id="start">开始自动扫描（模拟）</button>
+      <button id="stop" class="sec" disabled>停止</button>
+      <button id="clear" class="sec">清空记录</button>
+      <button id="export" class="sec">导出 CSV</button>
+      <span class="note" id="runInfo" style="margin:0">就绪</span>
+    </div>
+    <div class="progress"><div id="prog"></div></div>
+    <div class="stats">
+      <div class="stat"><div class="l">已执行</div><div class="v" id="sTotal">0</div></div>
+      <div class="stat ok"><div class="l">通过</div><div class="v" id="sPass">0</div></div>
+      <div class="stat bad"><div class="l">失败</div><div class="v" id="sFail">0</div></div>
+      <div class="stat"><div class="l">通过率</div><div class="v" id="sRate">—</div></div>
+    </div>
+    <div class="log" id="log"></div>
+  </div>
+</div>
+
+<script>
+const NODES = [
+  { name: "进 BOOT", cmd: "10 02", dirs: ["frame", "gap"] },
+  { name: "擦除", cmd: "31 01 FF", dirs: ["power", "volt", "frame"] },
+  { name: "请求下载", cmd: "34", dirs: ["frame", "gap"] },
+  { name: "传数据", cmd: "36", dirs: ["power", "volt", "frame", "gap"] },
+  { name: "退出传输", cmd: "37", dirs: ["power", "volt", "frame"] },
+  { name: "完整性检查", cmd: "31 01 02", dirs: ["volt", "frame"] },
+  { name: "重启 APP", cmd: "11 01", dirs: ["power", "volt"] }
+];
+const DIRS = [
+  { id: "power", name: "中途掉电", desc: "切断供电再恢复" },
+  { id: "frame", name: "错帧注入", desc: "校验和 / NAD / PCI 错" },
+  { id: "volt", name: "电压扰动", desc: "自动逐档拉偏电压" },
+  { id: "gap", name: "间隔压缩", desc: "自动逐档压缩间隔" }
+];
+const DIR_NAME = Object.fromEntries(DIRS.map(d => [d.id, d.name]));
+const SCAN_CFG = {
+  volt:  { label: "供电电压", unit: "V",  start: 9,   end: 16,  step: 0.5, dec: 1 },
+  gap:   { label: "帧间隔",   unit: "ms", start: 100, end: 0,   step: 10,  dec: 0 },
+  power: { label: "掉电时长", unit: "ms", start: 10,  end: 500, step: 50,  dec: 0 }
+};
+const CASES = [
+  ["TC-10-001", "诊断会话控制报文长度错误", "BOOT，未建立编程会话", "10", "7F 10 13"],
+  ["TC-10-002", "10 04 子功能不支持", "BOOT，未建立编程会话", "10 04", "7F 10 12"],
+  ["TC-10-003", "10 05 子功能不支持", "BOOT，未建立编程会话", "10 05", "7F 10 12"],
+  ["TC-11-001", "ECU 复位报文长度错误", "BOOT，未建立编程会话", "11", "7F 11 13"],
+  ["TC-11-002", "ECU 复位子功能不支持", "BOOT，未建立编程会话", "11 02", "7F 11 12"],
+  ["TC-31-001", "RoutineControl 未建会话", "BOOT，未建立编程会话", "31 01 FF 00", "7F 31 22"],
+  ["TC-36-001", "TransferData 未建下载", "BOOT，未建立下载上下文", "36 01 00", "7F 36 24"],
+  ["TC-37-001", "RequestTransferExit 未建会话", "BOOT，未建立编程会话", "37", "7F 37 24"]
+];
+
+let nodeIdx = 0, dirId = "volt", timer = null, records = [];
+let total = 0, pass = 0, fail = 0;
+
+function el(id) { return document.getElementById(id); }
+function now() {
+  const d = new Date();
+  return d.toTimeString().slice(0, 8) + "." + String(d.getMilliseconds()).padStart(3, "0");
+}
+function log(text, cls) {
+  const div = document.createElement("div");
+  div.innerHTML = "[" + now() + "] " + text;
+  if (cls) div.className = cls;
+  const box = el("log");
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+function renderSteps() {
+  el("steps").innerHTML = NODES.map((n, i) =>
+    '<div class="step' + (i === nodeIdx ? ' on' : '') + '" data-i="' + i + '">' +
+    '<div class="n">0' + (i + 1) + '</div><div class="t">' + n.name + '</div><div class="c">' + n.cmd + '</div></div>'
+  ).join("");
+  document.querySelectorAll(".step").forEach(s => {
+    s.onclick = () => {
+      nodeIdx = +s.dataset.i;
+      if (!NODES[nodeIdx].dirs.includes(dirId)) dirId = NODES[nodeIdx].dirs[0];
+      renderSteps(); renderDirs(); renderScan();
+    };
+  });
+}
+function renderDirs() {
+  const allowed = NODES[nodeIdx].dirs;
+  el("dirs").innerHTML = DIRS.map(d => {
+    const off = !allowed.includes(d.id);
+    return '<div class="dir' + (d.id === dirId && !off ? ' on' : '') + (off ? ' off' : '') + '" data-id="' + d.id + '">' +
+      '<div class="dt">' + d.name + '</div><div class="dd">' + d.desc + '</div></div>';
+  }).join("");
+  document.querySelectorAll(".dir:not(.off)").forEach(x => {
+    x.onclick = () => { dirId = x.dataset.id; renderDirs(); renderScan(); };
+  });
+  el("dirNote").textContent = "当前节点「" + NODES[nodeIdx].name + "」可用方向：" + allowed.map(x => DIR_NAME[x]).join(" / ");
+}
+
+function renderScan() {
+  const cfg = SCAN_CFG[dirId];
+  const box = el("scanbox");
+  if (!cfg) {
+    box.innerHTML = '<div class="scanrow"><label>扫描量</label><span>错帧注入无固定扫描量</span></div>' +
+      '<div class="seq">此方向按下方「每档轮数」重复执行；每轮注入一种错误帧（校验和 / NAD / PCI 长度轮换）。</div>' +
+      '<div class="scanrow" style="margin-top:12px"><label>每档轮数</label><input type="number" id="reps" min="1" max="10000" value="5"></div>';
+  } else {
+    box.innerHTML =
+      '<div class="scanrow"><label>' + cfg.label + '</label>' +
+      '<span>起始</span><input type="number" id="sStart" step="' + cfg.step + '" value="' + cfg.start + '">' +
+      '<span>结束</span><input type="number" id="sEnd" step="' + cfg.step + '" value="' + cfg.end + '">' +
+      '<span>步进</span><input type="number" id="sStep" step="' + cfg.step + '" value="' + cfg.step + '" min="0.01">' +
+      '<span>' + cfg.unit + '</span></div>' +
+      '<div class="scanrow"><label>每档轮数</label><input type="number" id="reps" min="1" max="10000" value="3"></div>' +
+      '<div class="seq" id="seqPreview"></div>';
+  }
+  if (cfg) {
+    ["sStart", "sEnd", "sStep", "reps"].forEach(id => { el(id).oninput = updatePreview; });
+    updatePreview();
+  } else {
+    el("reps").oninput = updatePreview;
+    updatePreview();
+  }
+}
+function scanSeq() {
+  const cfg = SCAN_CFG[dirId];
+  if (!cfg) return [null];
+  const start = +el("sStart").value, end = +el("sEnd").value, step = +el("sStep").value;
+  if (!(step > 0)) return [start];
+  const dir = end >= start ? 1 : -1;
+  const seq = [];
+  let v = start, guard = 0;
+  while (guard < 200 && dir * (v - end) <= 0.0001) {
+    seq.push(+v.toFixed(cfg.dec));
+    v = start + dir * step * (guard + 1);
+    guard++;
+  }
+  return seq;
+}
+function updatePreview() {
+  const cfg = SCAN_CFG[dirId];
+  const pv = el("seqPreview");
+  if (!cfg || !pv) return;
+  const seq = scanSeq();
+  const shown = seq.slice(0, 24).map(x => x.toFixed(cfg.dec)).join("  →  ");
+  pv.textContent = "将自动执行 " + seq.length + " 档：" + shown + (seq.length > 24 ? "  …" : "");
+}
+function reps() { return Math.max(1, Math.min(10000, +el("reps").value || 1)); }
+
+function renderCases() {
+  el("caseBody").innerHTML = CASES.map((c, i) =>
+    '<tr data-i="' + i + '"><td><input type="checkbox" class="pick"' + (i === 0 ? ' checked' : '') + '></td>' +
+    '<td class="mono">' + c[0] + '</td><td>' + c[1] + '</td><td>' + c[2] + '</td>' +
+    '<td class="mono">' + c[3] + '</td><td class="mono">' + c[4] + '</td>' +
+    '<td><span class="st wait" data-st="' + i + '">未执行</span></td></tr>'
+  ).join("");
+}
+function setStatus(i, cls, text) {
+  const s = document.querySelector('[data-st="' + i + '"]');
+  if (s) { s.className = "st " + cls; s.textContent = text; }
+}
+function updateStats() {
+  el("sTotal").textContent = total;
+  el("sPass").textContent = pass;
+  el("sFail").textContent = fail;
+  el("sRate").textContent = total ? (pass / total * 100).toFixed(1) + "%" : "—";
+}
+function selectedCases() {
+  return Array.from(document.querySelectorAll(".pick")).map((c, i) => c.checked ? i : -1).filter(i => i >= 0);
+}
+function failProb(v) {
+  if (dirId === "frame") return 0.03;
+  if (dirId === "volt") return Math.min(0.7, Math.abs(v - 12) * 0.11);
+  if (dirId === "gap") return Math.min(0.7, Math.max(0, (100 - v) / 100) * 0.45);
+  if (dirId === "power") return Math.min(0.7, v / 500 * 0.35);
+  return 0.02;
+}
+function fmtVal(v) {
+  if (v === null) return "轮换错误帧";
+  const cfg = SCAN_CFG[dirId];
+  return v.toFixed(cfg.dec) + " " + cfg.unit;
+}
+
+function start() {
+  if (timer) return;
+  const picks = selectedCases();
+  if (!picks.length) { log("请先至少勾选一条用例", "f"); return; }
+  const seq = scanSeq();
+  const R = reps();
+  const totalFrames = picks.length * seq.length * R;
+
+  total = pass = fail = 0;
+  records = [];
+  el("log").innerHTML = "";
+  log("自动扫描开始：节点 0" + (nodeIdx + 1) + " " + NODES[nodeIdx].name +
+      " / 方向 " + DIR_NAME[dirId] + " / " + seq.length + " 档 × " + picks.length + " 用例 × " + R + " 轮 = " + totalFrames + " 帧", "i");
+  log("扫描序列：" + seq.map(x => x === null ? "错帧" : fmtVal(x)).join(" → "), "i");
+  log("以下档位值由程序自动设定，无需人工调节硬件。", "s");
+
+  picks.forEach(i => setStatus(i, "run", "扫描中"));
+  el("start").disabled = true;
+  el("stop").disabled = false;
+  el("runInfo").textContent = "自动扫描中";
+
+  let ci = 0, si = 0, ri = 0, done = 0;
+  function tick() {
+    if (ci >= picks.length) { finish(); return; }
+    const caseIdx = picks[ci];
+    const c = CASES[caseIdx];
+    const v = seq[si];
+    const ok = Math.random() > failProb(v);
+    const actual = ok ? c[4] : (Math.random() < 0.5 ? "7F " + c[3].split(" ")[0] + " 13" : "无响应");
+    total++; done++;
+    if (ok) pass++; else fail++;
+    records.push([c[0], c[1], fmtVal(v), ri + 1, c[3], c[4], actual, ok ? "PASS" : "FAIL"]);
+
+    el("curVal").textContent = fmtVal(v);
+    el("curMeta").textContent = "第 " + (si + 1) + "/" + seq.length + " 档 · 本档第 " + (ri + 1) + "/" + R + " 轮 · " + c[0];
+
+    log("[" + fmtVal(v) + "] 档 " + (si + 1) + "/" + seq.length + " 轮 " + (ri + 1) + "/" + R +
+        "  " + c[0] + "  期望 " + c[4] + "  实际 " + actual +
+        "  <span class='" + (ok ? "p" : "f") + "'>" + (ok ? "PASS（模拟）" : "FAIL（模拟）") + "</span>");
+    setStatus(caseIdx, ok ? "run" : "fail", fmtVal(v) + " " + (ri + 1) + "/" + R);
+    el("prog").style.width = (done / totalFrames * 100).toFixed(1) + "%";
+    updateStats();
+
+    ri++;
+    if (ri >= R) {
+      ri = 0; si++;
+      if (si >= seq.length) {
+        si = 0; ci++;
+        setStatus(caseIdx, "pass", "完成 " + seq.length + " 档");
+        if (ci < picks.length) setStatus(picks[ci], "run", "扫描中");
+      }
+    }
+  }
+  timer = setInterval(tick, 70);
+}
+function finish() {
+  clearInterval(timer); timer = null;
+  el("start").disabled = false;
+  el("stop").disabled = true;
+  el("runInfo").textContent = "已完成";
+  el("prog").style.width = "100%";
+  el("curMeta").textContent = "扫描完成，共 " + total + " 帧";
+  log("自动扫描结束：共 " + total + " 帧，通过 " + pass + "，失败 " + fail + "。未产生任何硬件通信。", "i");
+}
+function stop() {
+  if (!timer) return;
+  clearInterval(timer); timer = null;
+  el("start").disabled = false;
+  el("stop").disabled = true;
+  el("runInfo").textContent = "已停止";
+  log("已停止，共完成 " + total + " 帧。", "i");
+}
+function clearAll() {
+  if (timer) return;
+  total = pass = fail = 0; records = [];
+  el("log").innerHTML = "";
+  el("prog").style.width = "0";
+  el("curVal").textContent = "—";
+  el("curMeta").textContent = "尚未开始";
+  el("runInfo").textContent = "就绪";
+  document.querySelectorAll(".pick").forEach((c, i) => setStatus(i, "wait", "未执行"));
+  updateStats();
+}
+function exportCsv() {
+  if (!records.length) { log("暂无数据，请先运行一次模拟", "f"); return; }
+  const head = ["编号", "用例", "档位值", "轮次", "请求", "预期", "实际", "判定"];
+  const lines = [head, ...records].map(r => r.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(","));
+  const blob = new Blob(["\ufeff" + lines.join("\r\n")], { type: "text/csv;charset=utf-8" });
+  const a = document.createElement("a");
+  a.href = URL.createObjectURL(blob);
+  a.download = "stress_scan_demo_" + Date.now() + ".csv";
+  a.click();
+  URL.revokeObjectURL(a.href);
+  log("已导出演示记录 CSV", "i");
+}
+
+el("start").onclick = start;
+el("stop").onclick = stop;
+el("clear").onclick = clearAll;
+el("export").onclick = exportCsv;
+
+renderSteps();
+renderDirs();
+renderScan();
+renderCases();
+updateStats();
+log("界面原型已就绪。选方向、设扫描范围，点「开始自动扫描」即可看到逐档执行。", "i");
+</script>
+</body>
+</html>

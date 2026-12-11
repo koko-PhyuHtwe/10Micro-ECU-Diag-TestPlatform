@@ -1,0 +1,28 @@
+# 测试运行产物
+logs/
+*.log
+*.csv
+!config/*.csv
+
+# 导出结果
+*_result.csv
+test_result_*.csv
+stress_report_*.csv
+ecu_test_config.json
+
+# Python（后续自动化脚本）
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+
+# 操作系统 / 编辑器
+.DS_Store
+Thumbs.db
+*.swp
+.vscode/
+.idea/
+
+# WorkBuddy 会话数据
+.workbuddy/
