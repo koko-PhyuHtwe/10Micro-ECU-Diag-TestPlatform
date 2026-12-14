@@ -25,6 +25,8 @@ VOLT_MIN = 0.0
 class ScpiPower:
     def __init__(self, port: str = PORT, baudrate: int = BAUDRATE):
         import serial  # pyserial
+        self.port = port
+        self.baudrate = baudrate
         self.ser = serial.Serial(port, baudrate, timeout=0.3)
         time.sleep(0.1)
 

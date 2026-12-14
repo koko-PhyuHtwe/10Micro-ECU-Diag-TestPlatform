@@ -38,13 +38,30 @@ class HardwareUnavailable(Exception):
     pass
 
 
-class LinAdapter:
-    """真机适配器。构造时打开设备并初始化 LIN。"""
+def scan_devices() -> list[dict]:
+    """扫描已连接的 USB2XXX 设备，返回 [{index, handle, label}]。"""
+    try:
+        from usb_device import USB_ScanDevice
+    except Exception as e:
+        raise HardwareUnavailable(f"SDK 加载失败：{e}")
+    handles = (c_int * 20)()
+    n = USB_ScanDevice(handles)
+    out = []
+    for i in range(n):
+        out.append({"index": i, "handle": handles[i],
+                    "label": f"UTA0402 #{i+1}  (handle {handles[i]})"})
+    return out
 
-    def __init__(self, nad: int = NAD, baud: int = BAUD, channel: int = LIN_CH):
+
+class LinAdapter:
+    """真机适配器。构造时打开指定设备并初始化 LIN。"""
+
+    def __init__(self, nad: int = NAD, baud: int = BAUD, channel: int = LIN_CH,
+                 device_index: int = 0):
         self.nad = nad
         self.baud = baud
         self.channel = channel
+        self.device_index = device_index
         self.handle = None
         self._load_and_open()
 
@@ -70,7 +87,9 @@ class LinAdapter:
         n = USB_ScanDevice(handles)
         if n <= 0:
             raise HardwareUnavailable("未扫描到 UTA0402，请确认硬件已连接并安装驱动")
-        h = handles[0]
+        if self.device_index >= n:
+            raise HardwareUnavailable(f"设备索引 {self.device_index} 超出范围（共 {n} 个）")
+        h = handles[self.device_index]
         if USB_OpenDevice(h) == 0:
             raise HardwareUnavailable("打开 UTA0402 失败")
         r = LIN_EX_Init(h, self.channel, self.baud, LIN_EX_MASTER)
