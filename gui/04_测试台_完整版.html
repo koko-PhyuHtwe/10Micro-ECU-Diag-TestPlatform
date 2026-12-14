@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>ECU 诊断压力测试台 · 完整版原型</title>
+<style>
+  :root{
+    --bg:#eef1f6;--card:#fff;--line:#d6dde8;--text:#1f2937;--muted:#6b7280;--faint:#9aa4b4;
+    --primary:#1e6fd9;--primary-soft:#e8f1fc;--ok:#2e7d32;--ok-soft:#e8f5e9;
+    --bad:#c62828;--bad-soft:#fdecea;--warn:#8a6d3b;--warn-soft:#fff8e1;--panel:#f7f9fc;
+  }
+  *{box-sizing:border-box;}
+  body{margin:0;background:var(--bg);color:var(--text);font-family:"Microsoft YaHei","Segoe UI",sans-serif;font-size:13px;}
+  .wrap{max-width:1440px;margin:0 auto;padding:14px;}
+  .topbar{background:#1f2937;color:#fff;border-radius:10px 10px 0 0;padding:12px 18px;display:flex;align-items:center;gap:16px;flex-wrap:wrap;}
+  .topbar h1{font-size:16px;margin:0;font-weight:600;}
+  .topbar .meta{font-size:12px;opacity:.85;}
+  .spacer{flex:1;}
+  .banner{background:var(--warn-soft);color:var(--warn);border:1px solid #f0d998;padding:8px 14px;font-size:12px;line-height:1.6;}
+  .banner b{font-weight:600;}
+  .tabs{display:flex;gap:4px;background:#fff;border:1px solid var(--line);border-top:none;padding:6px 10px 0;}
+  .tabs button{border:1px solid var(--line);border-bottom:none;background:var(--panel);border-radius:6px 6px 0 0;padding:8px 18px;cursor:pointer;font-size:13px;color:var(--muted);}
+  .tabs button.on{background:var(--primary);color:#fff;border-color:var(--primary);}
+  .view{display:none;background:#fff;border:1px solid var(--line);padding:14px;}
+  .view.on{display:block;}
+  .panel{border:1px solid var(--line);border-radius:8px;margin-bottom:14px;}
+  .panel h2{font-size:13px;margin:0;padding:10px 12px;border-bottom:1px solid var(--line);font-weight:600;display:flex;align-items:center;gap:8px;}
+  .panel h2 .badge{background:var(--primary-soft);color:var(--primary);font-size:11px;padding:1px 7px;border-radius:9px;font-weight:400;}
+  .panel .body{padding:12px;}
+  .row{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:10px;}
+  label.lb{min-width:82px;color:var(--muted);}
+  input[type=text],input[type=number],select{border:1px solid var(--line);border-radius:5px;padding:5px 7px;font-size:13px;background:#fff;color:var(--text);}
+  input[type=text]{width:150px;} input[type=number]{width:78px;} select{min-width:110px;}
+  .btn{border:1px solid var(--primary);background:var(--primary);color:#fff;padding:6px 13px;border-radius:5px;cursor:pointer;font-size:13px;}
+  .btn:hover{opacity:.9;} .btn.sec{background:#fff;color:var(--text);border-color:var(--line);}
+  .btn.sec:hover{border-color:var(--primary);color:var(--primary);} .btn.sm{padding:3px 9px;font-size:12px;}
+  .btn.danger{color:var(--bad);border-color:#e6b4b4;} .btn:disabled{opacity:.45;cursor:not-allowed;}
+  table{width:100%;border-collapse:collapse;font-size:12px;}
+  th,td{border:1px solid var(--line);padding:6px 7px;text-align:left;}
+  th{background:var(--panel);font-weight:600;color:var(--muted);}
+  td input,td select{width:100%;border:1px solid transparent;background:transparent;font-size:12px;}
+  td input:focus,td select:focus{border-color:var(--primary);background:#fff;outline:none;}
+  .mono{font-family:Consolas,monospace;}
+  .note{color:var(--muted);font-size:12px;line-height:1.6;}
+  .grid2{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+  .grid3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px;}
+  @media(max-width:1000px){.grid2,.grid3{grid-template-columns:1fr;}}
+  .stat{background:var(--panel);border-radius:6px;padding:9px 10px;}
+  .stat .l{color:var(--muted);font-size:11px;} .stat .v{font-size:20px;font-weight:600;font-family:Consolas,monospace;margin-top:2px;}
+  .stat.ok .v{color:var(--ok);} .stat.bad .v{color:var(--bad);}
+  .stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:10px;}
+  .progress{height:6px;background:#e6eaf0;border-radius:4px;overflow:hidden;margin-bottom:10px;}
+  .progress>div{height:100%;width:0;background:var(--primary);transition:width .06s;}
+  .log{background:#111827;color:#d1d5db;border-radius:6px;padding:10px;height:170px;overflow-y:auto;font-family:Consolas,monospace;font-size:11px;line-height:1.7;}
+  .log .p{color:#4ade80;} .log .f{color:#f87171;} .log .i{color:#93c5fd;} .log .s{color:#fbbf24;}
+  .chip{display:inline-block;background:var(--primary-soft);color:var(--primary);border-radius:9px;padding:2px 8px;font-size:11px;margin:2px;}
+  .stagebtn{border:1px solid var(--line);background:#fff;border-radius:6px;padding:6px 10px;cursor:pointer;font-size:12px;}
+  .stagebtn.on{background:var(--primary);color:#fff;border-color:var(--primary);}
+  .res-list{height:250px;overflow-y:auto;border:1px solid var(--line);border-radius:6px;}
+  .res-row{display:grid;grid-template-columns:90px 1fr 88px 58px;gap:8px;padding:6px 10px;border-bottom:1px solid #edf0f5;font-size:12px;}
+  .res-row .v{font-family:Consolas,monospace;color:var(--primary);} .res-row .res{font-weight:600;}
+  .res-row.PASS .res{color:var(--ok);} .res-row.FAIL .res{color:var(--bad);}
+  .modebox{border:1px solid var(--line);border-radius:6px;padding:8px 10px;cursor:pointer;}
+  .modebox.on{border-color:var(--primary);background:var(--primary-soft);}
+  .modebox .mt{font-weight:600;} .modebox .md{color:var(--muted);font-size:11px;margin-top:2px;}
+  .wavebox{background:#0f172a;border-radius:8px;padding:10px;}
+  .seqstrip{font-family:Consolas,monospace;font-size:11px;color:var(--primary);background:var(--primary-soft);padding:8px 10px;border-radius:6px;line-height:1.7;word-break:break-all;max-height:70px;overflow-y:auto;}
+  .curval{font-family:Consolas,monospace;font-size:22px;color:var(--primary);font-weight:600;}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <div class="topbar">
+    <h1>ECU 诊断压力测试台 · 完整版</h1>
+    <span class="meta" id="metaLine">项目 · ECU · 通信参数</span>
+    <span class="spacer"></span>
+    <span class="meta">配置驱动 · 波形可设计 · 结果可追溯</span>
+  </div>
+  <div class="banner">
+    <b>界面原型 · 模拟运行</b>　整合配置中心、四种波形模式（线性 / 方波 / 随机 / 跌落）、波形预览与参数化执行。<b>不接真实硬件、不发真实报文。</b>真机版需接入 SDK 通信适配层与电源程控。
+  </div>
+
+  <div class="tabs">
+    <button class="on" data-v="cfg">配置中心</button>
+    <button data-v="wave">波形设计</button>
+    <button data-v="run">测试执行</button>
+  </div>
+
+  <!-- ===== 配置中心 ===== -->
+  <div class="view on" id="v-cfg">
+    <div class="panel">
+      <h2>项目信息 <span class="badge">通用化</span></h2>
+      <div class="body">
+        <div class="row">
+          <label class="lb">项目名称</label><input type="text" id="cfgProject">
+          <label class="lb">ECU 名称</label><input type="text" id="cfgEcu">
+          <label class="lb">波特率</label><input type="number" id="cfgBaud">
+          <label class="lb">NAD</label><input type="text" id="cfgNad">
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>用例库 <span class="badge" id="caseCount">0 条</span></h2>
+      <div class="body">
+        <p class="note">加 SID / NRC：点「新增用例」填写即可，无需改代码。勾选决定哪些用例参测。</p>
+        <table id="cfgCases">
+          <thead><tr><th style="width:34px">删</th><th style="width:130px">编号</th><th>名称</th><th style="width:130px">请求 PDU</th><th style="width:120px">预期响应</th><th style="width:130px">需求追溯</th></tr></thead>
+          <tbody></tbody>
+        </table>
+        <div class="row" style="margin-top:10px">
+          <button class="btn sec" id="addCase">+ 新增用例</button>
+          <span class="spacer"></span>
+          <button class="btn sec" id="exportCfg">导出配置 JSON</button>
+          <button class="btn sec" id="importBtn">导入配置 JSON</button>
+          <input type="file" id="importFile" accept=".json" style="display:none">
+          <button class="btn sec" id="resetCfg">恢复默认</button>
+        </div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <h2>流程节点</h2>
+        <div class="body"><div id="cfgStages" style="margin-bottom:8px"></div>
+          <div class="row"><input type="text" id="newStage" placeholder="新节点名称"><button class="btn sec sm" id="addStage">+ 添加</button></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>注入方向</h2>
+        <div class="body"><div id="cfgFaults" style="margin-bottom:8px"></div>
+          <div class="row">
+            <input type="text" id="newFault" placeholder="方向名称">
+            <select id="newFaultParam"><option value="">无连续参数</option><option value="volt">电压 V</option><option value="gap">间隔 ms</option><option value="power">掉电 ms</option></select>
+            <button class="btn sec sm" id="addFault">+ 添加</button>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 波形设计 ===== -->
+  <div class="view" id="v-wave">
+    <div class="grid2">
+      <div class="panel">
+        <h2>① 选择注入方向</h2>
+        <div class="body"><div class="row" id="waveFaults"></div>
+          <p class="note" id="waveParamNote"></p>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>② 波形模式</h2>
+        <div class="body">
+          <div class="grid2" id="modeGrid"></div>
+        </div>
+      </div>
+    </div>
+    <div class="panel">
+      <h2>③ 模式参数</h2>
+      <div class="body"><div id="modeParams" class="row"></div></div>
+    </div>
+    <div class="panel">
+      <h2>④ 波形预览 <span class="badge">根据参数实时重绘</span></h2>
+      <div class="body">
+        <div class="wavebox"><svg id="waveSvg" viewBox="0 0 900 220" width="100%" role="img" aria-label="电压波形预览"></svg></div>
+        <div class="seqstrip" id="waveSeq" style="margin-top:10px"></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== 测试执行 ===== -->
+  <div class="view" id="v-run">
+    <div class="panel">
+      <h2>① 测试位置与激励</h2>
+      <div class="body">
+        <div class="row"><label class="lb">流程节点</label><div id="runStages"></div></div>
+        <div class="row"><label class="lb">激励摘要</label><span class="note mono" id="runWaveInfo">—</span></div>
+        <div class="row"><label class="lb">每格执行</label><input type="number" id="reps" value="2" min="1"><span class="note">轮 / 格</span>
+          <span class="spacer"></span>
+          <button class="btn" id="start">开始测试</button><button class="btn sec" id="stop" disabled>停止</button>
+        </div>
+      </div>
+    </div>
+    <div class="grid2">
+      <div class="panel">
+        <h2>执行概览</h2>
+        <div class="body">
+          <div class="stats">
+            <div class="stat"><div class="l">已执行</div><div class="v" id="sTotal">0</div></div>
+            <div class="stat ok"><div class="l">通过</div><div class="v" id="sPass">0</div></div>
+            <div class="stat bad"><div class="l">失败</div><div class="v" id="sFail">0</div></div>
+            <div class="stat"><div class="l">通过率</div><div class="v" id="sRate">—</div></div>
+          </div>
+          <div class="progress"><div id="prog"></div></div>
+          <div class="row"><span class="note">当前</span><span class="curval" id="curVal">—</span><span class="note mono" id="curMeta">就绪</span></div>
+          <div class="log" id="log"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>结果列表 <span class="badge" id="runCaseCount">0 条用例</span></h2>
+        <div class="body">
+          <div class="row"><button class="btn sec sm" data-f="all">全部</button><button class="btn sec sm" data-f="PASS">通过</button><button class="btn sec sm" data-f="FAIL">失败</button></div>
+          <div class="res-list" id="resList"></div>
+          <button class="btn sec" id="exportRes" style="margin-top:10px">导出结果 CSV</button>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+const MODES = {
+  linear:{label:"线性扫描",desc:"按步长逐档走一遍"},
+  step:{label:"方波阶跃",desc:"两个值间反复切换"},
+  random:{label:"随机跳变",desc:"范围内随机取值"},
+  dip:{label:"电压跌落",desc:"正常值中瞬时掉压"}
+};
+const PDEF = {
+  volt:{unit:"V",min:6,max:16,dec:1,defaults:{linear:{start:9,end:16,step:0.5},step:{hi:12,lo:6,dwell:200,cycles:8},random:{start:9,end:16,count:16,seed:42},dip:{normal:12,dip:6,dipMs:60,period:500,cycles:6}}},
+  gap:{unit:"ms",min:0,max:200,dec:0,defaults:{linear:{start:100,end:0,step:10},step:{hi:100,lo:10,dwell:200,cycles:8},random:{start:10,end:100,count:16,seed:42},dip:{normal:100,dip:10,dipMs:60,period:500,cycles:6}}},
+  power:{unit:"ms",min:0,max:600,dec:0,defaults:{linear:{start:10,end:500,step:50},step:{hi:500,lo:10,dwell:200,cycles:8},random:{start:10,end:500,count:16,seed:42},dip:{normal:10,dip:500,dipMs:60,period:500,cycles:6}}}
+};
+const DEFAULT = {
+  project:"ECU BOOT 诊断测试",ecu:"TLE9954EQW40",baud:19200,nad:"0x19",
+  cases:[
+    {id:"TC-10-001",name:"诊断会话控制报文长度错误",req:"10",exp:"7F 10 13",ref:"SVW-NRC-001",pick:true},
+    {id:"TC-10-002",name:"10 04 子功能不支持",req:"10 04",exp:"7F 10 12",ref:"SVW-NRC-002",pick:true},
+    {id:"TC-11-001",name:"ECU 复位报文长度错误",req:"11",exp:"7F 11 13",ref:"SVW-NRC-010",pick:false},
+    {id:"TC-31-001",name:"RoutineControl 未建会话",req:"31 01 FF 00",exp:"7F 31 22",ref:"SVW-NRC-020",pick:false},
+    {id:"TC-36-001",name:"TransferData 未建下载",req:"36 01 00",exp:"7F 36 24",ref:"SVW-NRC-030",pick:false}
+  ],
+  stages:["进 BOOT","擦除","请求下载","传数据","退出传输","完整性检查","重启 APP"],
+  faults:[
+    {name:"电压扰动",param:"volt",mode:"linear",modes:cloneModes("volt")},
+    {name:"中途掉电",param:"power",mode:"step",modes:cloneModes("power")},
+    {name:"错帧注入",param:"",mode:"linear",modes:{}},
+    {name:"间隔压缩",param:"gap",mode:"linear",modes:cloneModes("gap")}
+  ]
+};
+function cloneModes(p){return JSON.parse(JSON.stringify(PDEF[p].defaults));}
+function clone(o){return JSON.parse(JSON.stringify(o));}
+let CFG,stageIdx=0,waveFaultIdx=0,runFaultIdx=0,timer=null;
+let total=0,pass=0,fail=0,results=[],filter="all";
+function el(id){return document.getElementById(id);}
+function now(){const d=new Date();return d.toTimeString().slice(0,8)+"."+String(d.getMilliseconds()).padStart(3,"0");}
+function log(t,c){const d=document.createElement("div");d.innerHTML="["+now()+"] "+t;if(c)d.className=c;const b=el("log");b.appendChild(d);b.scrollTop=b.scrollHeight;}
+function esc(s){return String(s).replace(/"/g,"&quot;").replace(/</g,"&lt;");}
+function load(){try{const s=localStorage.getItem("ecu_full_cfg");CFG=s?JSON.parse(s):clone(DEFAULT);}catch(e){CFG=clone(DEFAULT);}normalize();}
+function save(){localStorage.setItem("ecu_full_cfg",JSON.stringify(CFG));}
+function normalize(){CFG.faults.forEach(f=>{if(f.param&&!f.modes)f.modes=cloneModes(f.param);if(f.param&&!f.mode)f.mode="linear";});}
+
+function renderMeta(){el("metaLine").textContent=CFG.project+" · "+CFG.ecu+" · LIN0 · "+CFG.baud+" bps · NAD "+CFG.nad;}
+function renderCfgCases(){
+  const tb=el("cfgCases").querySelector("tbody");
+  tb.innerHTML=CFG.cases.map((c,i)=>
+    '<tr><td><button class="btn sec sm danger" data-del="'+i+'">删</button></td>'+
+    '<td><input type="checkbox" data-pick="'+i+'"'+(c.pick?' checked':'')+' style="width:auto"> <input type="text" data-f="id" data-i="'+i+'" value="'+esc(c.id)+'"></td>'+
+    '<td><input type="text" data-f="name" data-i="'+i+'" value="'+esc(c.name)+'"></td>'+
+    '<td><input type="text" data-f="req" data-i="'+i+'" value="'+esc(c.req)+'"></td>'+
+    '<td><input type="text" data-f="exp" data-i="'+i+'" value="'+esc(c.exp)+'"></td>'+
+    '<td><input type="text" data-f="ref" data-i="'+i+'" value="'+esc(c.ref)+'"></td></tr>').join("");
+  el("caseCount").textContent=CFG.cases.length+" 条";
+  tb.querySelectorAll("[data-f]").forEach(x=>x.onchange=e=>{CFG.cases[+e.target.dataset.i][e.target.dataset.f]=e.target.value;save();});
+  tb.querySelectorAll("[data-pick]").forEach(x=>x.onchange=e=>{CFG.cases[+e.target.dataset.pick].pick=e.target.checked;save();refreshCount();});
+  tb.querySelectorAll("[data-del]").forEach(b=>b.onclick=e=>{CFG.cases.splice(+e.target.dataset.del,1);save();renderCfgCases();refreshCount();});
+}
+function renderCfgStages(){
+  el("cfgStages").innerHTML=CFG.stages.map((s,i)=>'<span class="chip">'+esc(s)+' <button class="btn sec sm" data-ds="'+i+'" style="padding:0 4px">×</button></span>').join("");
+  el("cfgStages").querySelectorAll("[data-ds]").forEach(b=>b.onclick=e=>{CFG.stages.splice(+e.target.dataset.ds,1);save();renderCfgStages();renderRunStages();});
+}
+function renderCfgFaults(){
+  el("cfgFaults").innerHTML=CFG.faults.map((f,i)=>'<span class="chip">'+esc(f.name)+' ['+(f.param||"无参")+'] <button class="btn sec sm" data-df="'+i+'" style="padding:0 4px">×</button></span>').join("");
+  el("cfgFaults").querySelectorAll("[data-df]").forEach(b=>b.onclick=e=>{CFG.faults.splice(+e.target.dataset.df,1);save();renderCfgFaults();renderWaveFaults();renderRunFault();});
+}
+function renderWaveFaults(){
+  const withParam=CFG.faults.map((f,i)=>({f,i})).filter(x=>x.f.param);
+  el("waveFaults").innerHTML=withParam.map(x=>'<button class="stagebtn'+(x.i===waveFaultIdx?' on':'')+'" data-i="'+x.i+'">'+esc(x.f.name)+'</button>').join("");
+  el("waveFaults").querySelectorAll("button").forEach(b=>b.onclick=e=>{waveFaultIdx=+e.target.dataset.i;renderWaveFaults();renderModes();renderWave();});
+  const f=CFG.faults[waveFaultIdx];
+  el("waveParamNote").textContent=f?("参数类型："+f.param+"（"+(PDEF[f.param]?PDEF[f.param].unit:"")+"）"):"没有带参数的注入方向，请先在配置中心添加。";
+}
+function renderModes(){
+  const f=CFG.faults[waveFaultIdx]; if(!f||!f.param)return;
+  el("modeGrid").innerHTML=Object.keys(MODES).map(m=>
+    '<div class="modebox'+(f.mode===m?' on':'')+'" data-m="'+m+'"><div class="mt">'+MODES[m].label+'</div><div class="md">'+MODES[m].desc+'</div></div>').join("");
+  el("modeGrid").querySelectorAll(".modebox").forEach(b=>b.onclick=e=>{f.mode=e.target.closest(".modebox").dataset.m;save();renderModes();renderModeParams();renderWave();});
+  renderModeParams();
+}
+function renderModeParams(){
+  const f=CFG.faults[waveFaultIdx]; if(!f||!f.param)return;
+  const p=PDEF[f.param].defaults[f.mode]||{};
+  const labels={start:"起始",end:"结束",step:"步进",hi:"高值",lo:"低值",dwell:"保持ms",cycles:"周期数",count:"取值数",seed:"随机种子",normal:"正常值",dip:"跌落值",dipMs:"跌落ms",period:"周期ms"};
+  el("modeParams").innerHTML=Object.keys(p).map(k=>
+    '<label class="lb">'+labels[k]+'</label><input type="number" data-k="'+k+'" step="any" value="'+p[k]+'">').join("");
+  el("modeParams").querySelectorAll("input").forEach(x=>x.oninput=e=>{
+    f.modes[f.mode][e.target.dataset.k]=+e.target.value;save();renderWave();
+  });
+}
+function seeded(seed){let s=seed||1;return()=>{s=(s*9301+49297)%233280;return s/233280;};}
+function buildSeq(f){
+  if(!f||!f.param)return[{v:null,t:"错帧"}];
+  const p=PDEF[f.param], m=f.mode, d=f.modes[m];
+  const dec=p.dec, unit=p.unit, out=[];
+  const push=v=>out.push({v:+(+v).toFixed(dec),t:(+v).toFixed(dec)+" "+unit});
+  if(m==="linear"){
+    const a=d.start,b=d.end,s=d.step;if(!(s>0)){push(a);return out;}
+    const dir=b>=a?1:-1;let v=a,g=0;
+    while(g<300&&dir*(v-b)<=0.00001){push(v);v=a+dir*s*(g+1);g++;}
+  }else if(m==="step"){
+    for(let i=0;i<d.cycles;i++){push(d.hi);push(d.lo);}
+  }else if(m==="random"){
+    const rnd=seeded(d.seed);
+    for(let i=0;i<d.count;i++)push(d.start+rnd()*(d.end-d.start));
+  }else if(m==="dip"){
+    for(let i=0;i<d.cycles;i++){push(d.normal);push(d.dip);}
+  }
+  return out;
+}
+function renderWave(){
+  const f=CFG.faults[waveFaultIdx]; if(!f||!f.param)return;
+  const seq=buildSeq(f), p=PDEF[f.param];
+  const W=900,H=220,L=50,R=20,T=20,B=40;
+  const vals=seq.map(x=>x.v), lo=p.min, hi=p.max;
+  const x=i=>L+i*(W-L-R)/Math.max(1,seq.length-1);
+  const y=v=>T+(hi-v)/(hi-lo)*(H-T-B);
+  let path="",dots="";
+  seq.forEach((s,i)=>{path+=(i?" L":"M")+x(i)+" "+y(s.v);dots+='<circle cx="'+x(i)+'" cy="'+y(s.v)+'" r="2.5" fill="var(--viz-series-1)"/>';});
+  const grid=[0,0.5,1].map(k=>{const v=lo+(hi-lo)*k;return '<line x1="'+L+'" y1="'+y(v)+'" x2="'+(W-R)+'" y2="'+y(v)+'" stroke="var(--border)" stroke-width="0.5"/><text x="10" y="'+(y(v)+4)+'" fill="var(--muted-foreground)" font-size="12">'+v.toFixed(p.dec)+'</text>';}).join("");
+  el("waveSvg").innerHTML=grid+'<path d="'+path+'" fill="none" stroke="var(--viz-series-1)" stroke-width="2"/>'+dots;
+  el("waveSeq").textContent=seq.length+" 个值：" + seq.slice(0,20).map(s=>s.t).join("  →  ")+(seq.length>20?"  …":"");
+  refreshRunInfo();
+}
+function renderRunStages(){
+  el("runStages").innerHTML=CFG.stages.map((s,i)=>'<button class="stagebtn'+(i===stageIdx?' on':'')+'" data-i="'+i+'">'+(i+1)+'. '+esc(s)+'</button>').join("");
+  el("runStages").querySelectorAll("button").forEach(b=>b.onclick=e=>{stageIdx=+e.target.dataset.i;renderRunStages();});
+}
+function renderRunFault(){
+  const withParam=CFG.faults.map((f,i)=>({f,i})).filter(x=>x.f.param);
+  el("runFault").innerHTML=withParam.map(x=>'<option value="'+x.i+'"'+(x.i===runFaultIdx?' selected':'')+'>'+esc(x.f.name)+'</option>').join("");
+  refreshRunInfo();
+}
+function refreshRunInfo(){
+  const f=CFG.faults[runFaultIdx]; if(!f)return;
+  const seq=buildSeq(f);
+  el("runWaveInfo").textContent=f.name+" · "+MODES[f.mode].label+" · "+seq.length+" 档 · 首值 "+(seq[0]?seq[0].t:"—");
+  refreshCount();
+}
+function refreshCount(){el("runCaseCount").textContent=CFG.cases.filter(c=>c.pick).length+" 条用例参测";}
+function prob(v,f){
+  const p=f.param,m=f.mode,d=f.modes[m],mid=(p.min+p.max)/2;
+  if(m==="linear")return Math.min(0.7,Math.abs(v-mid)/(p.max-p.min)*0.5);
+  if(m==="step")return v===d.lo?0.25:0.02;
+  if(m==="random")return Math.abs(v-mid)/(p.max-p.min)*0.4;
+  if(m==="dip")return v===d.dip?0.35:0.02;
+  return 0.03;
+}
+function updateStats(){el("sTotal").textContent=total;el("sPass").textContent=pass;el("sFail").textContent=fail;el("sRate").textContent=total?(pass/total*100).toFixed(1)+"%":"—";}
+function renderResults(){
+  const rows=results.filter(r=>filter==="all"||r.res===filter);
+  el("resList").innerHTML=rows.length?rows.map(r=>'<div class="res-row '+r.res+'"><span class="mono">'+r.id+'</span><span>'+r.name+'</span><span class="v">'+r.val+'</span><span class="res">'+r.res+'</span></div>').join(""):'<div style="padding:18px;text-align:center;color:var(--faint)">暂无结果</div>';
+}
+function start(){
+  if(timer)return;
+  const picks=CFG.cases.filter(c=>c.pick); if(!picks.length){log("请至少勾选一条用例","f");return;}
+  const f=CFG.faults[runFaultIdx]; if(!f){log("无注入方向","f");return;}
+  const seq=buildSeq(f),R=+el("reps").value||1,frames=picks.length*seq.length*R;
+  total=pass=fail=0;results=[];el("log").innerHTML="";renderResults();updateStats();
+  log("开始："+CFG.stages[stageIdx]+" / "+f.name+" / "+MODES[f.mode].label+" / "+seq.length+" 档 × "+picks.length+" 用例 × "+R+" 轮 = "+frames+" 帧","i");
+  el("start").disabled=true;el("stop").disabled=false;
+  let ci=0,si=0,ri=0,done=0;
+  function tick(){
+    if(ci>=picks.length){finish();return;}
+    const c=picks[ci],s=seq[si],ok=Math.random()>prob(s.v,f);
+    const actual=ok?c.exp:(Math.random()<0.5?"7F "+c.req.split(" ")[0]+" 13":"无响应");
+    total++;done++;ok?pass++:fail++;
+    results.push({id:c.id,name:c.name,val:s.t,res:ok?"PASS":"FAIL"});
+    el("curVal").textContent=s.t;el("curMeta").textContent="档 "+(si+1)+"/"+seq.length+" · 轮 "+(ri+1)+"/"+R+" · "+c.id;
+    log("["+s.t+"] "+c.id+" 期望 "+c.exp+" 实际 "+actual+" "+'<span class="'+(ok?"p":"f")+'">'+(ok?"PASS":"FAIL")+"</span>");
+    el("prog").style.width=(done/frames*100).toFixed(1)+"%";updateStats();
+    if(filter==="all"||filter===(ok?"PASS":"FAIL"))renderResults();
+    ri++;if(ri>=R){ri=0;si++;if(si>=seq.length){si=0;ci++;}}
+  }
+  timer=setInterval(tick,70);
+}
+function finish(){clearInterval(timer);timer=null;el("start").disabled=false;el("stop").disabled=true;el("prog").style.width="100%";log("结束：共 "+total+" 帧，通过 "+pass+"，失败 "+fail+"。","i");}
+function stop(){if(!timer)return;clearInterval(timer);timer=null;el("start").disabled=false;el("stop").disabled=true;log("已停止。","i");}
+function exportCfg(){const b=new Blob([JSON.stringify(CFG,null,2)],{type:"application/json;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="ecu_test_config.json";a.click();URL.revokeObjectURL(a.href);}
+function exportRes(){
+  if(!results.length){log("暂无结果","f");return;}
+  const rows=[["用例编号","用例名称","波形档位","判定"],...results.map(r=>[r.id,r.name,r.val,r.res])];
+  const csv=rows.map(r=>r.map(x=>'"'+String(x).replace(/"/g,'""')+'"').join(",")).join("\r\n");
+  const b=new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8"});const a=document.createElement("a");a.href=URL.createObjectURL(b);a.download="test_result_"+Date.now()+".csv";a.click();URL.revokeObjectURL(a.href);
+}
+document.querySelectorAll(".tabs button").forEach(b=>b.onclick=()=>{
+  document.querySelectorAll(".tabs button").forEach(x=>x.classList.toggle("on",x===b));
+  document.querySelectorAll(".view").forEach(v=>v.classList.toggle("on",v.id==="v-"+b.dataset.v));
+});
+document.querySelectorAll("[data-f]").forEach(b=>{if(b.tagName==="BUTTON")b.onclick=()=>{filter=b.dataset.f;renderResults();};});
+["cfgProject","cfgEcu","cfgBaud","cfgNad"].forEach(id=>el(id).onchange=e=>{
+  const k={cfgProject:"project",cfgEcu:"ecu",cfgBaud:"baud",cfgNad:"nad"}[id];CFG[k]=e.target.value;save();renderMeta();
+});
+el("addCase").onclick=()=>{CFG.cases.push({id:"NEW-"+(CFG.cases.length+1),name:"新用例",req:"",exp:"",ref:"",pick:false});save();renderCfgCases();refreshCount();};
+el("resetCfg").onclick=()=>{if(confirm("恢复默认配置？")){CFG=clone(DEFAULT);save();location.reload();}};
+el("exportCfg").onclick=exportCfg;
+el("importBtn").onclick=()=>el("importFile").click();
+el("importFile").onchange=e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{CFG=JSON.parse(r.result);normalize();save();location.reload();}catch(x){alert("JSON 格式错误");}};r.readAsText(f);};
+el("addStage").onclick=()=>{const v=el("newStage").value.trim();if(v){CFG.stages.push(v);save();el("newStage").value="";renderCfgStages();renderRunStages();}};
+el("addFault").onclick=()=>{const v=el("newFault").value.trim(),p=el("newFaultParam").value;if(v){CFG.faults.push(p?{name:v,param:p,mode:"linear",modes:cloneModes(p)}:{name:v,param:"",mode:"linear",modes:{}});save();el("newFault").value="";renderCfgFaults();renderWaveFaults();renderRunFault();}};
+el("reps").oninput=refreshCount;
+el("start").onclick=start;el("stop").onclick=stop;el("exportRes").onclick=exportRes;
+
+load();
+el("cfgProject").value=CFG.project;el("cfgEcu").value=CFG.ecu;el("cfgBaud").value=CFG.baud;el("cfgNad").value=CFG.nad;
+renderMeta();renderCfgCases();renderCfgStages();renderCfgFaults();renderWaveFaults();renderModes();renderRunStages();renderRunFault();renderWave();refreshCount();updateStats();
+log("完整版就绪：配置中心 → 波形设计（四种模式）→ 测试执行。","i");
+</script>
+</body>
+</html>
